@@ -235,14 +235,14 @@
       }
 
       .brand-logo {
-        width: 40px;
-        height: 40px;
+        width: 56px;
+        height: 38px;
         flex-shrink: 0;
         object-fit: contain;
         border-radius: 8px;
         background: #ffffff;
         border: 1px solid var(--border);
-        padding: 2px;
+        padding: 2px 4px;
       }
 
       .brand-title {
@@ -341,7 +341,7 @@
           gap: 8px;
         }
         .brand-logo {
-          width: 32px;
+          width: 48px;
           height: 32px;
         }
         .brand-title {
@@ -2628,11 +2628,71 @@
           fb: null, // Holds Firebase SDK handles when online
           authReady: false,
           cloudCatalogInitialized: false,
+          serverCatalogVersion: 0,
           publicUnsubs: [],
           adminUnsubs: [],
           adminEmailsList: [],
           isSeedingCloud: false,
         };
+
+        const SAFE_CR7_LOGO_DATA =
+          'data:image/svg+xml;charset=UTF-8,' +
+          encodeURIComponent(
+            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 80"><rect width="180" height="80" rx="10" fill="#ffffff"/><text x="14" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="38" fill="#111827">CR</text><text x="86" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="40" fill="#dc2626">7</text><text x="14" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#111827">Star </text><text x="64" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#dc2626">Sports</text></svg>'
+          );
+
+        function renderGoogleAuthErrorHtml(err, isBn) {
+          const code = String(err?.code || '');
+          const msg = String(err?.message || '');
+          const host = window.location.hostname || 'unknown-domain';
+          if (code === 'auth/unauthorized-domain' || msg.includes('unauthorized-domain')) {
+            return `
+              <div style="margin-top:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.55;text-align:left;">
+                <strong>⚠️ ${isBn ? 'এই ডোমেইনটি Firebase-এ অনুমোদিত নয় (auth/unauthorized-domain)' : 'Domain Not Authorized in Firebase (auth/unauthorized-domain)'}</strong><br/>
+                ${isBn
+                  ? `আপনি বর্তমানে <strong class="font-mono">${escHtml(host)}</strong> থেকে লগইন করছেন, যা Firebase Authorized Domains-এ যোগ করা নেই।`
+                  : `Current domain <strong class="font-mono">${escHtml(host)}</strong> is not listed in Firebase Authorized Domains.`}
+                <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+                  <button type="button" data-copy-domain="${escHtml(host)}" class="btn-outline" style="font-size:11px;padding:4px 9px;background:#fff;">📋 ${isBn ? 'ডোমেইন কপি করুন' : 'Copy Domain'}</button>
+                </div>
+                <div style="margin-top:6px;font-size:11px;color:#7f1d1d;">
+                  ${isBn
+                    ? `• <strong>সমাধান ১:</strong> উপরের <strong>পাসওয়ার্ড দিয়েই লগইন</strong> করে পণ্য ও ব্র্যান্ডিং আপডেট করুন—এখন সার্ভারের মাধ্যমে অন্য ডিভাইসেও আপডেট যাবে।<br/>• <strong>সমাধান ২:</strong> Google সিঙ্ক চাইলে Firebase Console → প্রজেক্ট <strong class="font-mono">${escHtml(FIREBASE_CONFIG.projectId)}</strong> → Authentication → Settings → Authorized domains-এ <strong class="font-mono">${escHtml(host)}</strong> যোগ করুন।`
+                    : `• <strong>Option 1:</strong> Use Admin Password login above—updates sync via the server.<br/>• <strong>Option 2:</strong> Add <strong class="font-mono">${escHtml(host)}</strong> under Firebase Console → Project <strong class="font-mono">${escHtml(FIREBASE_CONFIG.projectId)}</strong> → Authentication → Settings → Authorized domains.`}
+                </div>
+              </div>
+            `;
+          }
+          if (code === 'auth/popup-blocked' || code === 'auth/cancelled-popup-request' || msg.includes('popup-blocked')) {
+            return `<div style="margin-top:10px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;border-radius:10px;padding:10px 12px;font-size:12px;">⚠️ ${
+              isBn
+                ? 'ব্রাউজারের পপআপ ব্লক হয়েছে! অনুগ্রহ করে Pop-up অনুমতি দিন অথবা Messenger/WhatsApp ইন-অ্যাপ ব্রাউজারের বদলে সরাসরি Chrome/Safari দিয়ে ওপেন করুন।'
+                : 'Popup blocked by browser. Please allow popups or open directly in Chrome/Safari.'
+            }</div>`;
+          }
+          if (code === 'auth/operation-not-allowed' || msg.includes('operation-not-allowed')) {
+            return `<div style="margin-top:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:12px;">⚠️ ${
+              isBn
+                ? 'Firebase Console → Authentication → Sign-in method-এ Google Provider চালু নেই।'
+                : 'Google sign-in provider is not enabled in Firebase Console.'
+            }</div>`;
+          }
+          return `<div style="margin-top:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:12px;">⚠️ ${escHtml(msg || 'Google Sign-In failed')}</div>`;
+        }
+
+        function bindCopyDomainButtons(rootEl) {
+          (rootEl || document).querySelectorAll('[data-copy-domain]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+              const d = btn.getAttribute('data-copy-domain') || '';
+              try {
+                await navigator.clipboard.writeText(d);
+                showToast(state.lang === 'bn' ? `কপি হয়েছে: ${d}` : `Copied: ${d}`);
+              } catch {
+                showToast(d);
+              }
+            });
+          });
+        }
 
         function escHtml(str) {
           return String(str == null ? '' : str)
@@ -3155,12 +3215,16 @@
             fsMod.doc(db, 'store_config', 'public'),
             (snap) => {
               if (snap.exists()) {
-                state.cloudCatalogInitialized = true;
                 const data = snap.data();
+                const fsVer = Number(data.catalogVersion || 0);
+                if (state.serverCatalogVersion && fsVer < state.serverCatalogVersion) {
+                  return;
+                }
+                state.cloudCatalogInitialized = true;
                 state.snapshot.config = Object.assign({}, DEFAULT_STORE_CONFIG, data, {
                   updatedAt: normalizeQuestionTimestamp(data.updatedAt),
                 });
-                state.snapshot.version = Number(data.catalogVersion || Date.now());
+                state.snapshot.version = fsVer || Date.now();
                 state.snapshot.updatedAt = normalizeQuestionTimestamp(data.updatedAt);
                 saveJson(CACHE_KEY, state.snapshot);
                 renderAll();
@@ -3176,6 +3240,9 @@
           const uProd = fsMod.onSnapshot(
             fsMod.query(fsMod.collection(db, 'products'), fsMod.limit(150)),
             (snap) => {
+              if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
+                return;
+              }
               if (!snap.empty || state.cloudCatalogInitialized) {
                 const list = snap.docs.map((d) => {
                   const data = d.data();
@@ -3206,6 +3273,9 @@
           const uCat = fsMod.onSnapshot(
             fsMod.query(fsMod.collection(db, 'categories'), fsMod.orderBy('order', 'asc'), fsMod.limit(50)),
             (snap) => {
+              if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
+                return;
+              }
               if (!snap.empty || state.cloudCatalogInitialized) {
                 state.snapshot.categories = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
                 saveJson(CACHE_KEY, state.snapshot);
@@ -3220,6 +3290,9 @@
           const uBan = fsMod.onSnapshot(
             fsMod.query(fsMod.collection(db, 'banners'), fsMod.orderBy('order', 'asc'), fsMod.limit(20)),
             (snap) => {
+              if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
+                return;
+              }
               if (!snap.empty || state.cloudCatalogInitialized) {
                 state.snapshot.banners = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
                 saveJson(CACHE_KEY, state.snapshot);
@@ -3254,6 +3327,9 @@
           const uSoc = fsMod.onSnapshot(
             fsMod.query(fsMod.collection(db, 'social_posts'), fsMod.limit(24)),
             (snap) => {
+              if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
+                return;
+              }
               if (!snap.empty || state.cloudCatalogInitialized) {
                 state.snapshot.socialPosts = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
                 saveJson(CACHE_KEY, state.snapshot);
@@ -3459,12 +3535,14 @@
           if (window.location.protocol === 'file:') return;
           try {
             let res = await fetch('/api/catalog', { cache: 'no-store' });
+            const fromApi = res.ok;
             if (!res.ok) res = await fetch('./catalog.json', { cache: 'no-cache' });
             if (!res.ok) res = await fetch('./public/catalog.json', { cache: 'no-cache' });
             if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
               const json = await res.json();
               if (json && Array.isArray(json.products) && json.products.length > 0 && json.config) {
                 const ver = Number(json.version || json.config.catalogVersion || 1);
+                if (fromApi) state.serverCatalogVersion = Math.max(state.serverCatalogVersion || 0, ver);
                 if (ver > Number(state.snapshot.version || 1) || (!state.cloudCatalogInitialized && ver >= (state.snapshot.version || 1))) {
                   state.snapshot = {
                     version: ver,
@@ -3490,6 +3568,22 @@
           }
         }
 
+        async function checkServerCatalogUpdate() {
+          if (window.location.protocol === 'file:' || document.visibilityState !== 'visible') return;
+          if (state.editingProductId || state.productFormDraft) return;
+          try {
+            const vr = await fetch('/api/catalog/version', { cache: 'no-store' });
+            if (!vr.ok || !(vr.headers.get('content-type') || '').includes('application/json')) return;
+            const vd = await vr.json();
+            const srvVer = Number(vd?.version || 0);
+            if (srvVer > Number(state.snapshot.version || 0)) {
+              await loadStaticCatalogLayer();
+            }
+          } catch {
+            // ignore static host
+          }
+        }
+
         // =========================================================================
         // 4. HEADER, NAVIGATION, SEARCH & THEME
         // =========================================================================
@@ -3498,7 +3592,7 @@
           document.documentElement.style.setProperty('--primary', cfg.primaryColor || '#111827');
           document.documentElement.style.setProperty('--accent', cfg.accentColor || '#C81E1E');
           const fav = document.getElementById('site-favicon');
-          if (fav) fav.href = resolveImgSrc(cfg.faviconUrl || cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png');
+          if (fav) fav.href = resolveImgSrc(cfg.faviconUrl || cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png') || SAFE_CR7_LOGO_DATA;
           document.title = `${cfg.brandName || 'CR7 STAR SPORTS'} — আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার`;
         }
 
@@ -3518,13 +3612,20 @@
           // Logo & Brand
           const logoEl = document.getElementById('header-logo');
           if (logoEl) {
-            const fallbackLogo = resolveImgSrc('/assets/cr7-logo.png');
+            const localLogo = resolveImgSrc('/assets/cr7-logo.png');
+            const targetLogo = resolveImgSrc(cfg.logoUrl) || localLogo;
+            let triedLocalFallback = targetLogo === localLogo;
             logoEl.setAttribute('referrerpolicy', 'no-referrer');
             logoEl.onerror = () => {
-              logoEl.onerror = null;
-              logoEl.src = fallbackLogo;
+              if (!triedLocalFallback) {
+                triedLocalFallback = true;
+                logoEl.src = localLogo;
+              } else {
+                logoEl.onerror = null;
+                logoEl.src = SAFE_CR7_LOGO_DATA;
+              }
             };
-            logoEl.src = resolveImgSrc(cfg.logoUrl) || fallbackLogo;
+            logoEl.src = targetLogo;
           }
           const brandEl = document.getElementById('header-brand-name');
           if (brandEl) brandEl.textContent = cfg.brandName || 'CR7 STAR SPORTS';
@@ -4147,7 +4248,7 @@
               <div class="footer-grid">
                 <div>
                   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${escHtml(resolveImgSrc('/assets/cr7-logo.png'))}';" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
+                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=SAFE_CR7_LOGO_DATA;" style="width:54px;height:36px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
                     <div>
                       <div style="font-weight:800;font-size:16px;color:#fff;">${escHtml(cfg.brandName)}</div>
                       <div style="font-size:11px;color:#9ca3af;">${isBn ? 'আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার' : 'Modern Fashion & Sportswear'}</div>
@@ -5728,6 +5829,7 @@
                           ${isBn ? 'আপনার সেভ করা ঠিকানা এবং অর্ডার হিস্ট্রি দেখতে Google দিয়ে লগইন করুন।' : 'Sign in with Google to view saved addresses and order history.'}
                         </p>
                         <button type="button" id="acc-google-signin" class="btn-primary">🔐 ${isBn ? 'Google দিয়ে লগইন করুন' : 'Sign In with Google'}</button>
+                        <div id="acc-google-err"></div>
                       </div>`
                     : `
                       <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--border);margin-bottom:16px;">
@@ -5791,6 +5893,7 @@
           modal.classList.remove('hidden');
           document.getElementById('acc-close-btn').onclick = () => modal.classList.add('hidden');
           document.getElementById('acc-google-signin')?.addEventListener('click', async () => {
+            const errEl = document.getElementById('acc-google-err');
             if (!state.fb) {
               showToast(isBn ? 'অনলাইন হোস্টিংয়ে Google লগইন সচল থাকে।' : 'Google Sign-In requires HTTP/HTTPS hosting.');
               return;
@@ -5799,6 +5902,10 @@
               await state.fb.authMod.signInWithPopup(state.fb.auth, state.fb.googleProvider);
               openAccountModal();
             } catch (err) {
+              if (errEl) {
+                errEl.innerHTML = renderGoogleAuthErrorHtml(err, isBn);
+                bindCopyDomainButtons(errEl);
+              }
               showToast(err?.message || 'Google Sign-In failed');
             }
           });
@@ -5953,6 +6060,7 @@
                 <button type="button" id="adm-google-btn" class="btn-outline" style="width:100%;padding:11px;">
                   🌐 ${isBn ? 'অ্যাডমিন Google দিয়ে লগইন' : 'Admin Google Sign-In'}
                 </button>
+                <div id="adm-google-err"></div>
               </div>
             </div>
           `;
@@ -6059,10 +6167,18 @@
                 openAdminDashboard();
                 return true;
               } else {
-                showToast(isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়। অনুমোদিত ইমেইল দিয়ে লগইন করুন বা মালিকের প্যানেল থেকে ইমেইলটি যুক্ত করুন।' : 'Not an authorized admin email.');
+                const errEl = document.getElementById('adm-google-err');
+                const msg = isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়। অনুমোদিত ইমেইল দিয়ে লগইন করুন বা মালিকের প্যানেল থেকে ইমেইলটি যুক্ত করুন।' : 'Not an authorized admin email.';
+                if (errEl) errEl.innerHTML = `<div style="margin-top:10px;background:#fef2f2;border:1px solid #fca5a5;color:#991b1b;border-radius:10px;padding:10px 12px;font-size:12px;">⚠️ ${escHtml(msg)}</div>`;
+                showToast(msg);
                 return false;
               }
             } catch (err) {
+              const errEl = document.getElementById('adm-google-err');
+              if (errEl) {
+                errEl.innerHTML = renderGoogleAuthErrorHtml(err, isBn);
+                bindCopyDomainButtons(errEl);
+              }
               showToast(err?.message || 'Sign-In failed');
               return false;
             }
@@ -6140,6 +6256,7 @@
 
         async function saveSnapshotToCloudAndLocal() {
           state.snapshot.version = Date.now();
+          state.serverCatalogVersion = state.snapshot.version;
           state.snapshot.config.catalogVersion = state.snapshot.version;
           state.snapshot.updatedAt = new Date().toISOString();
           saveJson(CACHE_KEY, state.snapshot);
@@ -6206,14 +6323,17 @@
           const tabContent = renderAdminTabContent(state.adminTab, isBn, cfg);
           const activeTabObj = tabs.find((t) => t.id === state.adminTab);
           const cloudSyncBanner = !state.isGoogleAdmin
-            ? `<div style="background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;border-radius:12px;padding:12px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
-                <div style="font-size:12px;line-height:1.5;">
-                  <strong>🔑 ${isBn ? 'পাসওয়ার্ড মোডে লগইন করেছেন (সার্ভার ক্যাটালগ ও অর্ডার সক্রিয়)' : 'Signed In via Password Mode (Server Catalog & Orders Active)'}</strong><br/>
-                  ${isBn ? 'অন্য ডিভাইসেও সাথে সাথে রিয়েল-টাইম ফায়ারবেস সিঙ্ক পেতে চাইলে Google দিয়ে যুক্ত হতে পারেন।' : 'Optionally connect an authorized Google Admin account for instant live Firestore sync across all devices.'}
+            ? `<div style="background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;border-radius:12px;padding:12px 14px;margin-bottom:16px;">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                  <div style="font-size:12px;line-height:1.5;">
+                    <strong>🔑 ${isBn ? 'পাসওয়ার্ড মোডে লগইন করেছেন (সার্ভার ক্যাটালগ ও অর্ডার সক্রিয়)' : 'Signed In via Password Mode (Server Catalog & Orders Active)'}</strong><br/>
+                    ${isBn ? 'এই ওয়েবসাইটের সার্ভার থেকে মোবাইল ও ল্যাপটপের ব্রাউজারে আপডেট যাবে। ফায়ারবেস ক্লাউড সিঙ্কও চাইলে Google দিয়ে যুক্ত হতে পারেন।' : 'Updates publish to the store server for visitors. Optionally connect Google Admin for live Firebase Firestore sync.'}
+                  </div>
+                  <button type="button" id="adm-banner-google-signin" class="btn-primary" style="font-size:12px;padding:8px 14px;white-space:nowrap;">
+                    🌐 ${isBn ? 'Google সিঙ্ক যুক্ত করুন' : 'Connect Google Sync'}
+                  </button>
                 </div>
-                <button type="button" id="adm-banner-google-signin" class="btn-primary" style="font-size:12px;padding:8px 14px;white-space:nowrap;">
-                  🌐 ${isBn ? 'Google সিঙ্ক যুক্ত করুন' : 'Connect Google Sync'}
-                </button>
+                <div id="adm-banner-google-err"></div>
               </div>`
             : `<div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
                 <span>✅ ${isBn ? 'ফায়ারবেস রিয়েল-টাইম ক্লাউড সিঙ্ক চালু আছে:' : 'Firebase Real-Time Cloud Sync Active:'} <strong class="font-mono">${escHtml(state.user?.email || '')}</strong></span>
@@ -6315,9 +6435,17 @@
                 showToast(isBn ? 'Google ক্লাউড সিঙ্ক চালু হয়েছে!' : 'Google Cloud Sync connected!');
                 renderAdminDashboard();
               } else {
-                showToast(isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়।' : 'Not an authorized admin email.');
+                const errEl = document.getElementById('adm-banner-google-err');
+                const msg = isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়।' : 'Not an authorized admin email.';
+                if (errEl) errEl.innerHTML = `<div style="margin-top:8px;color:#991b1b;font-size:12px;font-weight:600;">⚠️ ${escHtml(msg)}</div>`;
+                showToast(msg);
               }
             } catch (err) {
+              const errEl = document.getElementById('adm-banner-google-err');
+              if (errEl) {
+                errEl.innerHTML = renderGoogleAuthErrorHtml(err, isBn);
+                bindCopyDomainButtons(errEl);
+              }
               showToast(err?.message || 'Google Sign-In failed');
             }
           });
@@ -8886,6 +9014,12 @@
             openPdpModal(initialPid, { skipHistory: true, isInitialRestore: true });
           }
 
+          // Auto-heal stale cached logoUrl on boot
+          if (!state.snapshot?.config?.logoUrl || /imgur\.com\/bpE9uJe/i.test(state.snapshot.config.logoUrl)) {
+            state.snapshot.config.logoUrl = '/assets/cr7-logo.png';
+            state.snapshot.config.faviconUrl = '/assets/cr7-logo.png';
+          }
+
           renderAll();
           Promise.all([loadStaticCatalogLayer(), initFirebase()]).then(() => {
             const pendingPid = getProductIdFromUrl();
@@ -8895,6 +9029,13 @@
               else closePdpModal({ skipHistory: true });
             }
           });
+
+          // Live server catalog sync for password-mode admin updates (0 Firestore reads)
+          setInterval(checkServerCatalogUpdate, 20000);
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkServerCatalogUpdate();
+          });
+          window.addEventListener('focus', checkServerCatalogUpdate);
 
           // Hero auto-slider
           setInterval(() => {
