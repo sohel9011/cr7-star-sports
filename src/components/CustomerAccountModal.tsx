@@ -13,8 +13,18 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
-import { Heart, LogOut, MapPin, Package, Plus, Trash2, X } from 'lucide-react';
+import { Heart, LogOut, MapPin, Package, Plus, Trash2, UserPlus, X } from 'lucide-react';
 import { BD_DISTRICTS } from '../data/bdDistricts';
+import {
+  cancelDirectCustomerOrder,
+  deleteDirectCustomerAddress,
+  DirectCustomer,
+  loadDirectCustomerOrders,
+  loginDirectCustomer,
+  logoutDirectCustomer,
+  registerDirectCustomer,
+  saveDirectCustomerAddress,
+} from '../lib/customerAuth';
 import { db, handleFirestoreError, OperationType, tsToIso } from '../lib/firebase';
 import { formatBDT, t } from '../lib/i18n';
 import { CustomerAddress, Language, Order, Product } from '../types';
@@ -24,6 +34,8 @@ interface CustomerAccountModalProps {
   open: boolean;
   lang: Language;
   user: User | null;
+  directCustomer: DirectCustomer | null;
+  onDirectCustomerChange: (customer: DirectCustomer | null) => void;
   wishlistIds: string[];
   products: Product[];
   savedAddresses: CustomerAddress[];
@@ -39,6 +51,8 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   open,
   lang,
   user,
+  directCustomer,
+  onDirectCustomerChange,
   wishlistIds,
   products,
   savedAddresses,
@@ -53,6 +67,17 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
 
+  // Direct Customer Auth Form
+  const [authMode, setAuthMode] = useState<'register' | 'login'>('register');
+  const [regName, setRegName] = useState('');
+  const [regPhone, setRegPhone] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [loginIdentifier, setLoginIdentifier] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState('');
+
   const [label, setLabel] = useState('');
   const [recipientName, setRecipientName] = useState('');
   const [phone, setPhone] = useState('');
@@ -61,48 +86,58 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   const [savingAddress, setSavingAddress] = useState(false);
   const [accountError, setAccountError] = useState('');
 
+  const isLoggedIn = Boolean(user || directCustomer);
+
   const loadMyOrders = async () => {
-    if (!user) return;
+    if (!user && !directCustomer) return;
     setLoadingOrders(true);
     try {
-      const q = query(
-        collection(db, 'orders'),
-        where('userId', '==', user.uid),
-        orderBy('createdAt', 'desc'),
-        limit(30)
-      );
-      const snap = await getDocs(q);
-      setOrders(
-        snap.docs.map((d) => {
-          const data = d.data();
-          return {
-            ...(data as Order),
-            orderId: d.id,
-            createdAt: tsToIso(data.createdAt),
-            updatedAt: tsToIso(data.updatedAt),
-          };
-        })
-      );
-    } catch (err) {
-      // Fallback query without composite index if needed
-      try {
-        const q2 = query(collection(db, 'orders'), where('userId', '==', user.uid), limit(30));
-        const snap2 = await getDocs(q2);
-        setOrders(
-          snap2.docs
-            .map((d) => {
-              const data = d.data();
-              return {
-                ...(data as Order),
-                orderId: d.id,
-                createdAt: tsToIso(data.createdAt),
-                updatedAt: tsToIso(data.updatedAt),
-              };
-            })
-            .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+      if (user) {
+        const q = query(
+          collection(db, 'orders'),
+          where('userId', '==', user.uid),
+          orderBy('createdAt', 'desc'),
+          limit(30)
         );
-      } catch (innerErr) {
-        console.error(err, innerErr);
+        const snap = await getDocs(q);
+        setOrders(
+          snap.docs.map((d) => {
+            const data = d.data();
+            return {
+              ...(data as Order),
+              orderId: d.id,
+              createdAt: tsToIso(data.createdAt),
+              updatedAt: tsToIso(data.updatedAt),
+            };
+          })
+        );
+      } else if (directCustomer) {
+        const directOrders = await loadDirectCustomerOrders(directCustomer);
+        setOrders(directOrders);
+      }
+    } catch (err) {
+      if (user) {
+        try {
+          const q2 = query(collection(db, 'orders'), where('userId', '==', user.uid), limit(30));
+          const snap2 = await getDocs(q2);
+          setOrders(
+            snap2.docs
+              .map((d) => {
+                const data = d.data();
+                return {
+                  ...(data as Order),
+                  orderId: d.id,
+                  createdAt: tsToIso(data.createdAt),
+                  updatedAt: tsToIso(data.updatedAt),
+                };
+              })
+              .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+          );
+        } catch (innerErr) {
+          console.error(err, innerErr);
+        }
+      } else {
+        console.error(err);
       }
     } finally {
       setLoadingOrders(false);
@@ -110,20 +145,89 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   };
 
   useEffect(() => {
-    if (open && user) {
+    if (open && (user || directCustomer)) {
       void loadMyOrders();
     }
-  }, [open, user]);
+  }, [open, user, directCustomer]);
 
   if (!open) return null;
+
+  const handleDirectRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      const res = await registerDirectCustomer({
+        name: regName,
+        phone: regPhone,
+        email: regEmail,
+        password: regPassword,
+      });
+      if (!res.ok || !res.customer) {
+        setAuthError(
+          res.error || (lang === 'bn' ? 'অ্যাকাউন্ট তৈরি করা যায়নি।' : 'Could not create account.')
+        );
+        return;
+      }
+      onDirectCustomerChange(res.customer);
+      setRegName('');
+      setRegPhone('');
+      setRegEmail('');
+      setRegPassword('');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleDirectLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    setAuthBusy(true);
+    try {
+      const res = await loginDirectCustomer({
+        identifier: loginIdentifier,
+        password: loginPassword,
+      });
+      if (!res.ok || !res.customer) {
+        setAuthError(
+          res.error || (lang === 'bn' ? 'মোবাইল নম্বর/ইমেইল বা পাসওয়ার্ড সঠিক নয়।' : 'Invalid credentials.')
+        );
+        return;
+      }
+      onDirectCustomerChange(res.customer);
+      setLoginIdentifier('');
+      setLoginPassword('');
+    } finally {
+      setAuthBusy(false);
+    }
+  };
+
+  const handleCombinedSignOut = async () => {
+    if (user) {
+      await onSignOut();
+    }
+    if (directCustomer) {
+      await logoutDirectCustomer();
+      onDirectCustomerChange(null);
+    }
+    setOrders([]);
+  };
 
   const handleCancelOrder = async (orderId: string) => {
     setAccountError('');
     try {
-      const batch = writeBatch(db);
-      batch.update(doc(db, 'orders', orderId), { status: 'cancelled', updatedAt: serverTimestamp() });
-      batch.update(doc(db, 'order_tracking', orderId), { status: 'cancelled', updatedAt: serverTimestamp() });
-      await batch.commit();
+      if (user) {
+        const batch = writeBatch(db);
+        batch.update(doc(db, 'orders', orderId), { status: 'cancelled', updatedAt: serverTimestamp() });
+        batch.update(doc(db, 'order_tracking', orderId), { status: 'cancelled', updatedAt: serverTimestamp() });
+        await batch.commit();
+      } else if (directCustomer) {
+        const ok = await cancelDirectCustomerOrder(orderId);
+        if (!ok) {
+          setAccountError(lang === 'bn' ? 'অর্ডার বাতিল করা যায়নি।' : 'Could not cancel order.');
+          return;
+        }
+      }
       setOrders((prev) => prev.map((o) => (o.orderId === orderId ? { ...o, status: 'cancelled' } : o)));
     } catch {
       setAccountError(lang === 'bn' ? 'অর্ডার বাতিল করা যায়নি।' : 'Could not cancel order.');
@@ -132,7 +236,7 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user && !directCustomer) return;
     setAccountError('');
     if (recipientName.trim().length < 2 || phone.trim().length < 6 || addressText.trim().length < 4) {
       setAccountError(
@@ -145,21 +249,34 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
     setSavingAddress(true);
     const id = `addr_${Date.now()}`;
     try {
-      await setDoc(doc(db, 'users', user.uid, 'addresses', id), {
-        id,
-        label: label.trim() || 'Home',
-        recipientName: recipientName.trim(),
-        phone: phone.trim(),
-        district,
-        address: addressText.trim(),
-        isDefault: savedAddresses.length === 0,
-        updatedAt: serverTimestamp(),
-      });
+      if (user) {
+        await setDoc(doc(db, 'users', user.uid, 'addresses', id), {
+          id,
+          label: label.trim() || 'Home',
+          recipientName: recipientName.trim(),
+          phone: phone.trim(),
+          district,
+          address: addressText.trim(),
+          isDefault: savedAddresses.length === 0,
+          updatedAt: serverTimestamp(),
+        });
+        await onRefreshAddresses();
+      } else if (directCustomer) {
+        const updated = await saveDirectCustomerAddress(directCustomer, {
+          id,
+          label: label.trim() || 'Home',
+          recipientName: recipientName.trim(),
+          phone: phone.trim(),
+          district,
+          address: addressText.trim(),
+          isDefault: savedAddresses.length === 0,
+        });
+        onDirectCustomerChange(updated);
+      }
       setLabel('');
       setRecipientName('');
       setPhone('');
       setAddressText('');
-      await onRefreshAddresses();
     } catch {
       setAccountError(lang === 'bn' ? 'ঠিকানা সংরক্ষণ করা যায়নি।' : 'Could not save address.');
     } finally {
@@ -168,16 +285,22 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
   };
 
   const handleDeleteAddress = async (id: string) => {
-    if (!user) return;
-    try {
-      await deleteDoc(doc(db, 'users', user.uid, 'addresses', id));
-      await onRefreshAddresses();
-    } catch (err) {
-      handleFirestoreError(err, OperationType.DELETE, `users/${user.uid}/addresses/${id}`);
+    if (user) {
+      try {
+        await deleteDoc(doc(db, 'users', user.uid, 'addresses', id));
+        await onRefreshAddresses();
+      } catch (err) {
+        handleFirestoreError(err, OperationType.DELETE, `users/${user.uid}/addresses/${id}`);
+      }
+    } else if (directCustomer) {
+      const updated = await deleteDirectCustomerAddress(directCustomer, id);
+      onDirectCustomerChange(updated);
     }
   };
 
   const wishlistProducts = products.filter((p) => wishlistIds.includes(p.id));
+  const displayName = user?.displayName || directCustomer?.name || 'Customer';
+  const displaySub = user?.email || directCustomer?.phone || directCustomer?.email || '';
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -190,17 +313,184 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
         </div>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {!user ? (
-            <div className="text-center py-8 space-y-4">
-              <p className="text-sm text-gray-600">
-                {lang === 'bn'
-                  ? 'আপনার অর্ডার হিস্ট্রি, ঠিকানা ও উইশলিস্ট সংরক্ষণ করতে Google দিয়ে সাইন-ইন করুন।'
-                  : 'Sign in with Google to access your order history, saved addresses, and wishlist.'}
-              </p>
+          {!isLoggedIn ? (
+            <div className="max-w-md mx-auto py-2 space-y-5">
+              <div className="text-center space-y-1">
+                <h3 className="text-base font-bold text-gray-900">
+                  {authMode === 'register'
+                    ? lang === 'bn'
+                      ? 'নতুন কাস্টমার অ্যাকাউন্ট তৈরি করুন'
+                      : 'Create Customer Account'
+                    : lang === 'bn'
+                      ? 'আপনার অ্যাকাউন্টে লগইন করুন'
+                      : 'Sign In to Your Account'}
+                </h3>
+                <p className="text-xs text-gray-500">
+                  {lang === 'bn'
+                    ? 'আপনার অর্ডার হিস্ট্রি, ঠিকানা ও উইশলিস্ট সংরক্ষণ করতে সরাসরি অ্যাকাউন্ট তৈরি বা লগইন করুন।'
+                    : 'Create an account or sign in directly to manage your orders, saved addresses, and wishlist.'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-gray-100">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('register');
+                    setAuthError('');
+                  }}
+                  className={`py-2 rounded-lg text-xs font-bold transition-colors ${
+                    authMode === 'register' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
+                  }`}
+                >
+                  {lang === 'bn' ? 'নতুন অ্যাকাউন্ট' : 'Create Account'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode('login');
+                    setAuthError('');
+                  }}
+                  className={`py-2 rounded-lg text-xs font-bold transition-colors ${
+                    authMode === 'login' ? 'bg-white text-gray-900 shadow-xs' : 'text-gray-600'
+                  }`}
+                >
+                  {lang === 'bn' ? 'লগইন করুন' : 'Sign In'}
+                </button>
+              </div>
+
+              {authMode === 'register' ? (
+                <form onSubmit={handleDirectRegister} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'আপনার পূর্ণ নাম *' : 'Full Name *'}
+                    </label>
+                    <input
+                      required
+                      minLength={2}
+                      value={regName}
+                      onChange={(e) => setRegName(e.target.value)}
+                      placeholder={lang === 'bn' ? 'যেমন: রাকিব হাসান' : 'e.g. Rakib Hasan'}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                    </label>
+                    <input
+                      required
+                      minLength={6}
+                      value={regPhone}
+                      onChange={(e) => setRegPhone(e.target.value)}
+                      placeholder="01XXXXXXXXX"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'ইমেইল (ঐচ্ছিক)' : 'Email (Optional)'}
+                    </label>
+                    <input
+                      type="email"
+                      value={regEmail}
+                      onChange={(e) => setRegEmail(e.target.value)}
+                      placeholder="name@example.com"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'পাসওয়ার্ড (কমপক্ষে ৪ অক্ষর) *' : 'Password (min 4 chars) *'}
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={4}
+                      value={regPassword}
+                      onChange={(e) => setRegPassword(e.target.value)}
+                      placeholder="••••••"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  {authError && (
+                    <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                      {authError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="w-full py-3 rounded-xl bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800 flex items-center justify-center gap-2 disabled:opacity-60"
+                  >
+                    <UserPlus className="w-4 h-4" />
+                    {authBusy
+                      ? lang === 'bn'
+                        ? 'অ্যাকাউন্ট তৈরি হচ্ছে...'
+                        : 'Creating Account...'
+                      : lang === 'bn'
+                        ? 'সরাসরি অ্যাকাউন্ট তৈরি করুন'
+                        : 'Create Account'}
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleDirectLogin} className="space-y-3">
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'মোবাইল নম্বর বা ইমেইল *' : 'Mobile Number or Email *'}
+                    </label>
+                    <input
+                      required
+                      value={loginIdentifier}
+                      onChange={(e) => setLoginIdentifier(e.target.value)}
+                      placeholder={lang === 'bn' ? '01XXXXXXXXX অথবা ইমেইল' : '01XXXXXXXXX or email'}
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">
+                      {lang === 'bn' ? 'পাসওয়ার্ড *' : 'Password *'}
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="••••••"
+                      className="w-full rounded-xl border border-gray-300 px-3.5 py-2.5 text-sm focus:outline-none focus:border-gray-900"
+                    />
+                  </div>
+                  {authError && (
+                    <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700 font-medium">
+                      {authError}
+                    </div>
+                  )}
+                  <button
+                    type="submit"
+                    disabled={authBusy}
+                    className="w-full py-3 rounded-xl bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800 disabled:opacity-60"
+                  >
+                    {authBusy
+                      ? lang === 'bn'
+                        ? 'লগইন হচ্ছে...'
+                        : 'Signing In...'
+                      : lang === 'bn'
+                        ? 'লগইন করুন'
+                        : 'Sign In'}
+                  </button>
+                </form>
+              )}
+
+              <div className="relative flex items-center justify-center text-xs text-gray-400 pt-1">
+                <span className="border-t border-gray-200 w-full" />
+                <span className="bg-white px-3 shrink-0">{lang === 'bn' ? 'অথবা' : 'or'}</span>
+                <span className="border-t border-gray-200 w-full" />
+              </div>
+
               <button
                 type="button"
                 onClick={onSignIn}
-                className="px-6 py-3 rounded-xl bg-gray-900 text-white text-sm font-semibold hover:bg-gray-800"
+                className="w-full py-2.5 rounded-xl border border-gray-300 bg-white text-gray-800 text-xs font-semibold hover:bg-gray-50"
               >
                 {t(lang, 'signInGoogle')}
               </button>
@@ -209,21 +499,21 @@ export const CustomerAccountModal: React.FC<CustomerAccountModalProps> = ({
             <>
               <div className="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-gray-50 border border-gray-200">
                 <div className="flex items-center gap-3">
-                  {user.photoURL && (
+                  {user?.photoURL && (
                     <SafeImage
                       src={user.photoURL}
-                      alt={user.displayName || 'User'}
+                      alt={displayName}
                       className="w-11 h-11 rounded-full object-cover border border-gray-200"
                     />
                   )}
                   <div>
-                    <p className="text-sm font-bold text-gray-900">{user.displayName || 'Customer'}</p>
-                    <p className="text-xs text-gray-500">{user.email}</p>
+                    <p className="text-sm font-bold text-gray-900">{displayName}</p>
+                    <p className="text-xs text-gray-500">{displaySub}</p>
                   </div>
                 </div>
                 <button
                   type="button"
-                  onClick={onSignOut}
+                  onClick={() => void handleCombinedSignOut()}
                   className="px-3.5 py-2 rounded-lg border border-gray-200 bg-white text-xs font-semibold text-gray-700 hover:bg-gray-100 flex items-center gap-1.5"
                 >
                   <LogOut className="w-3.5 h-3.5" />

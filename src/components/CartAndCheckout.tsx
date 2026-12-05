@@ -3,6 +3,7 @@ import { User } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, writeBatch } from 'firebase/firestore';
 import { CheckCircle2, MessageCircle, Minus, Plus, ShoppingBag, Tag, Trash2, Truck, X } from 'lucide-react';
 import { BD_DISTRICTS } from '../data/bdDistricts';
+import { DirectCustomer, recordLocalPlacedOrder } from '../lib/customerAuth';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import { formatBDT, t } from '../lib/i18n';
 import { CartItem, Coupon, CustomerAddress, Language, Order, PaymentMethod, StoreConfig } from '../types';
@@ -135,6 +136,7 @@ interface CheckoutModalProps {
   items: CartItem[];
   config: StoreConfig;
   user: User | null;
+  directCustomer?: DirectCustomer | null;
   savedAddresses: CustomerAddress[];
   onClose: () => void;
   onOrderSuccess: (order: Order) => void;
@@ -146,14 +148,17 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
   items,
   config,
   user,
+  directCustomer,
   savedAddresses,
   onClose,
   onOrderSuccess,
 }) => {
   const defaultAddr = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
-  const [customerName, setCustomerName] = useState(defaultAddr?.recipientName || user?.displayName || '');
-  const [phone, setPhone] = useState(defaultAddr?.phone || '');
-  const [email, setEmail] = useState(user?.email || '');
+  const [customerName, setCustomerName] = useState(
+    defaultAddr?.recipientName || user?.displayName || directCustomer?.name || ''
+  );
+  const [phone, setPhone] = useState(defaultAddr?.phone || directCustomer?.phone || '');
+  const [email, setEmail] = useState(user?.email || directCustomer?.email || '');
   const [district, setDistrict] = useState(defaultAddr?.district || 'Dhaka');
   const [address, setAddress] = useState(defaultAddr?.address || '');
   const [note, setNote] = useState('');
@@ -169,14 +174,14 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (!open) return;
     setErrorMsg('');
     const addr = savedAddresses.find((a) => a.isDefault) || savedAddresses[0];
-    if (!customerName && (addr?.recipientName || user?.displayName)) {
-      setCustomerName(addr?.recipientName || user?.displayName || '');
+    if (!customerName && (addr?.recipientName || user?.displayName || directCustomer?.name)) {
+      setCustomerName(addr?.recipientName || user?.displayName || directCustomer?.name || '');
     }
-    if (!phone && addr?.phone) {
-      setPhone(addr.phone);
+    if (!phone && (addr?.phone || directCustomer?.phone)) {
+      setPhone(addr?.phone || directCustomer?.phone || '');
     }
-    if (!email && user?.email) {
-      setEmail(user.email);
+    if (!email && (user?.email || directCustomer?.email)) {
+      setEmail(user?.email || directCustomer?.email || '');
     }
     if (addr?.district && district === 'Dhaka') {
       setDistrict(addr.district);
@@ -184,7 +189,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
     if (!address && addr?.address) {
       setAddress(addr.address);
     }
-  }, [open, user, savedAddresses]);
+  }, [open, user, directCustomer, savedAddresses]);
 
   const subtotal = useMemo(() => items.reduce((s, i) => s + i.unitPrice * i.qty, 0), [items]);
 
@@ -384,7 +389,7 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         }
       }
 
-      onOrderSuccess({
+      const placedOrder: Order = {
         ...orderDocPayload,
         status: 'pending',
         consignmentId,
@@ -392,7 +397,42 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
         courierStatus,
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
+      };
+
+      recordLocalPlacedOrder({
+        ...placedOrder,
+        userId: user ? user.uid : directCustomer?.id || 'guest',
       });
+
+      void fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          orderId,
+          userId: user ? user.uid : directCustomer?.id || 'guest',
+          customerName: customerName.trim(),
+          customerPhone: phone.trim(),
+          customerEmail: email.trim(),
+          district,
+          address: address.trim(),
+          note: note.trim(),
+          paymentMethod,
+          trxId: trxId.trim(),
+          couponCode: appliedCoupon?.code || '',
+          discountAmount: discount,
+          subtotal,
+          deliveryCharge,
+          totalAmount: total,
+          consignmentId,
+          trackingCode,
+          courierStatus,
+          items: orderItems,
+        }),
+      }).catch(() => {
+        // non-blocking server order sync
+      });
+
+      onOrderSuccess(placedOrder);
     } catch (err) {
       try {
         handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`);
@@ -426,7 +466,11 @@ export const CheckoutModal: React.FC<CheckoutModalProps> = ({
           <div>
             <h2 className="text-lg font-bold text-gray-900">{t(lang, 'checkout')}</h2>
             <p className="text-xs text-gray-500">
-              {user ? `${user.email}` : t(lang, 'guestCheckout')}
+              {user
+                ? `${user.email}`
+                : directCustomer
+                  ? `${directCustomer.name} (${directCustomer.phone})`
+                  : t(lang, 'guestCheckout')}
             </p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100 text-gray-600">

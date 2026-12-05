@@ -150,6 +150,9 @@ interface AdminDashboardProps {
   onGoogleAdminSignIn: () => Promise<void>;
 }
 
+const ADMIN_TOKEN_KEY = 'cr7_admin_token_v1';
+const ADMIN_TAB_KEY = 'cr7_admin_active_tab_v1';
+
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   open,
   user,
@@ -159,16 +162,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onSnapshotUpdated,
   onGoogleAdminSignIn,
 }) => {
-  const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTabId>(() => {
+    try {
+      const saved = localStorage.getItem(ADMIN_TAB_KEY) as AdminTabId | null;
+      if (saved && ADMIN_TABS.some((t) => t.id === saved)) return saved;
+    } catch {
+      // ignore
+    }
+    return 'overview';
+  });
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  // Server admin session token kept strictly in JS memory
-  const [serverToken, setServerToken] = useState<string | null>(null);
+  // Persistent server admin session token restored across page refresh
+  const [serverToken, setServerToken] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem(ADMIN_TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  });
+  const [checkingSession, setCheckingSession] = useState(false);
   const [authMode, setAuthMode] = useState<'loading' | 'env' | 'claimed' | 'unclaimed'>('loading');
   const [hasServerSteadfastKeys, setHasServerSteadfastKeys] = useState(false);
   const [passInput, setPassInput] = useState('');
   const [authError, setAuthError] = useState('');
   const [authBusy, setAuthBusy] = useState(false);
+
+  const persistServerToken = (token: string | null) => {
+    setServerToken(token);
+    try {
+      if (token) {
+        localStorage.setItem(ADMIN_TOKEN_KEY, token);
+      } else {
+        localStorage.removeItem(ADMIN_TOKEN_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ADMIN_TAB_KEY, activeTab);
+    } catch {
+      // ignore
+    }
+  }, [activeTab]);
 
   // Admin live data
   const [orders, setOrders] = useState<Order[]>([]);
@@ -289,21 +328,66 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     setTimeout(() => setToastMsg(''), 3500);
   };
 
-  // Check server auth status & exchange Google admin token if signed in
+  // Check server auth status, restore persisted session, & exchange Google admin token if signed in
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
+    const storedToken = (() => {
+      try {
+        return localStorage.getItem(ADMIN_TOKEN_KEY);
+      } catch {
+        return null;
+      }
+    })();
+
+    if (!storedToken) {
+      setCheckingSession(true);
+    }
+
     void (async () => {
       try {
-        const res = await fetch('/api/admin/auth-status');
-        if (res.ok) {
-          const data = (await res.json()) as { mode: 'env' | 'claimed' | 'unclaimed'; hasServerSteadfastKeys: boolean };
+        const statusPromise = fetch('/api/admin/auth-status');
+        const sessionHeaders: Record<string, string> = { 'x-requested-with': 'CR7Admin' };
+        if (storedToken) {
+          sessionHeaders.Authorization = `Bearer ${storedToken}`;
+        }
+        const sessionPromise = fetch('/api/admin/session', { headers: sessionHeaders });
+
+        const [statusRes, sessionRes] = await Promise.all([statusPromise, sessionPromise]);
+        if (cancelled) return;
+
+        if (statusRes.ok) {
+          const data = (await statusRes.json()) as { mode: 'env' | 'claimed' | 'unclaimed'; hasServerSteadfastKeys: boolean };
           setAuthMode(data.mode);
           setHasServerSteadfastKeys(Boolean(data.hasServerSteadfastKeys));
         }
+
+        if (sessionRes.ok) {
+          const ct = sessionRes.headers.get('content-type') || '';
+          if (ct.includes('application/json')) {
+            const sData = (await sessionRes.json()) as { authenticated?: boolean; token?: string };
+            if (sData.authenticated && sData.token) {
+              persistServerToken(sData.token);
+              setAuthMode('claimed');
+            } else if (!isGoogleAdmin) {
+              persistServerToken(null);
+            }
+          }
+        }
       } catch {
-        setAuthMode('unclaimed');
+        if (!cancelled) {
+          setAuthMode((prev) => (prev === 'loading' ? 'unclaimed' : prev));
+        }
+      } finally {
+        if (!cancelled) {
+          setCheckingSession(false);
+        }
       }
     })();
+
+    return () => {
+      cancelled = true;
+    };
   }, [open]);
 
   const exchangeGoogleServerToken = async (): Promise<string | null> => {
@@ -319,7 +403,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       if (res.ok) {
         const data = (await res.json()) as { token?: string };
         if (data.token) {
-          setServerToken(data.token);
+          persistServerToken(data.token);
           return data.token;
         }
       }
@@ -603,7 +687,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         setAuthError(data.error || 'Authentication failed.');
         return;
       }
-      setServerToken(data.token);
+      persistServerToken(data.token);
       setAuthMode('claimed');
       setPassInput('');
     } catch {
@@ -611,6 +695,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     } finally {
       setAuthBusy(false);
     }
+  };
+
+  const handleLogoutAdmin = () => {
+    persistServerToken(null);
+    try {
+      localStorage.removeItem(ADMIN_TAB_KEY);
+    } catch {
+      // ignore
+    }
+    void fetch('/api/admin/logout', {
+      method: 'POST',
+      headers: { 'x-requested-with': 'CR7Admin' },
+    }).catch(() => {});
+    onClose();
   };
 
   const isUnlocked = Boolean(serverToken || isGoogleAdmin);
@@ -1073,7 +1171,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       </header>
 
       {/* Lock Screen if not unlocked */}
-      {!isUnlocked ? (
+      {!isUnlocked && checkingSession ? (
+        <div className="flex-1 flex items-center justify-center p-6">
+          <div className="bg-white border border-gray-200 rounded-2xl max-w-sm w-full p-6 text-center text-sm text-gray-600 shadow-sm">
+            Verifying admin session...
+          </div>
+        </div>
+      ) : !isUnlocked ? (
         <div className="flex-1 flex items-center justify-center p-6">
           <div className="bg-white border border-gray-200 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-sm">
             <div className="flex items-center gap-3">
@@ -2409,10 +2513,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                 admins={admins}
                 onRefreshAdmins={loadAdminFirestoreCollections}
                 onGoogleAdminSignIn={onGoogleAdminSignIn}
-                onLogoutAdmin={() => {
-                  setServerToken(null);
-                  onClose();
-                }}
+                onLogoutAdmin={handleLogoutAdmin}
               />
             )}
           </main>

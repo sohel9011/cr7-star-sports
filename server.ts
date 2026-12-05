@@ -16,12 +16,34 @@ const ADMIN_AUTH_FILE = path.resolve(DATA_DIR, 'admin-auth.json');
 const FB_CONFIG_FILE = path.resolve(DATA_DIR, 'facebook-config.json');
 const QUESTIONS_FILE = path.resolve(DATA_DIR, 'customer-questions.json');
 const ORDERS_FILE = path.resolve(DATA_DIR, 'orders.json');
+const CUSTOMERS_FILE = path.resolve(DATA_DIR, 'customers.json');
+const SESSION_SECRET_FILE = path.resolve(DATA_DIR, 'session-secret.txt');
 const FIREBASE_CONFIG_FILE = path.resolve(ROOT_DIR, 'firebase-applet-config.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+function loadOrCreateSessionSecret(): string {
+  const fromEnv = (process.env.SESSION_SECRET || '').trim();
+  if (fromEnv) return fromEnv;
+  try {
+    if (fs.existsSync(SESSION_SECRET_FILE)) {
+      const existing = fs.readFileSync(SESSION_SECRET_FILE, 'utf-8').trim();
+      if (existing.length >= 32) return existing;
+    }
+  } catch {
+    // ignore
+  }
+  const generated = crypto.randomBytes(32).toString('hex');
+  try {
+    fs.writeFileSync(SESSION_SECRET_FILE, generated, 'utf-8');
+  } catch {
+    // ignore
+  }
+  return generated;
+}
+
+const SESSION_SECRET = loadOrCreateSessionSecret();
 const BOOTSTRAPPED_ADMIN_EMAILS = new Set(['sohel901170@gmail.com', 'sohel901190@gmail.com']);
 
 interface AdminAuthRecord {
@@ -267,6 +289,139 @@ function readStoredOrders(): StoredOrderRecord[] {
 
 function writeStoredOrders(list: StoredOrderRecord[]): void {
   fs.writeFileSync(ORDERS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+}
+
+interface CustomerAddressRecord {
+  id: string;
+  label: string;
+  recipientName: string;
+  phone: string;
+  district: string;
+  address: string;
+  isDefault?: boolean;
+  updatedAt: string;
+}
+
+interface StoredCustomerRecord {
+  id: string;
+  name: string;
+  phone: string;
+  email: string;
+  salt: string;
+  hash: string;
+  addresses: CustomerAddressRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+function normalizePhone(raw: string): string {
+  const digits = String(raw || '').replace(/[^0-9]/g, '');
+  if (digits.startsWith('880') && digits.length >= 13) return digits.slice(2);
+  return digits;
+}
+
+function readStoredCustomers(): StoredCustomerRecord[] {
+  try {
+    if (fs.existsSync(CUSTOMERS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CUSTOMERS_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed as StoredCustomerRecord[];
+    }
+  } catch {
+    // ignore corrupt customers file
+  }
+  return [];
+}
+
+function writeStoredCustomers(list: StoredCustomerRecord[]): void {
+  fs.writeFileSync(CUSTOMERS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+}
+
+function toPublicCustomer(c: StoredCustomerRecord) {
+  return {
+    id: c.id,
+    name: c.name,
+    phone: c.phone,
+    email: c.email,
+    addresses: Array.isArray(c.addresses) ? c.addresses : [],
+    createdAt: c.createdAt,
+  };
+}
+
+const CUSTOMER_COOKIE_NAME = 'cr7_customer_session';
+const CUSTOMER_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
+const CUSTOMER_SESSION_TTL_SEC = 60 * 60 * 24 * 30;
+
+function signCustomerToken(customerId: string): string {
+  const payload = {
+    sub: customerId,
+    role: 'customer',
+    exp: Date.now() + CUSTOMER_SESSION_TTL_MS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+function verifyCustomerToken(token: string): { sub: string } | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf-8')) as {
+      sub?: string;
+      role?: string;
+      exp?: number;
+    };
+    if (!payload || payload.role !== 'customer' || !payload.sub || !payload.exp || payload.exp < Date.now()) {
+      return null;
+    }
+    return { sub: payload.sub };
+  } catch {
+    return null;
+  }
+}
+
+function setCustomerSessionCookie(req: Request, res: Response, token: string): void {
+  const parts = [
+    `${CUSTOMER_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    `Max-Age=${CUSTOMER_SESSION_TTL_SEC}`,
+    'HttpOnly',
+  ];
+  if (isHttpsRequest(req)) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearCustomerSessionCookie(req: Request, res: Response): void {
+  const parts = [`${CUSTOMER_COOKIE_NAME}=`, 'Path=/', 'Max-Age=0', 'HttpOnly'];
+  if (isHttpsRequest(req)) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function getAuthenticatedCustomer(req: Request): StoredCustomerRecord | null {
+  const authHeader = req.headers.authorization || '';
+  let token = '';
+  if (authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice(7).trim();
+  } else {
+    const cookies = parseCookies(req.headers.cookie);
+    token = cookies[CUSTOMER_COOKIE_NAME] || '';
+  }
+  if (!token) return null;
+  const verified = verifyCustomerToken(token);
+  if (!verified) return null;
+  const customers = readStoredCustomers();
+  return customers.find((c) => c.id === verified.sub) || null;
 }
 
 function toPublicOrderTracking(o: StoredOrderRecord) {
@@ -602,16 +757,21 @@ async function startServer() {
     });
   });
 
-  // Restore persistent admin session via HttpOnly cookie
+  // Restore persistent admin session via Bearer token or HttpOnly cookie
   app.get('/api/admin/session', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
-    const cookies = parseCookies(req.headers.cookie);
-    const cookieToken = cookies[ADMIN_COOKIE_NAME];
-    if (!cookieToken || !isSameOriginOrCustomHeader(req)) {
-      res.json({ authenticated: false });
-      return;
+    const authHeader = req.headers.authorization || '';
+    const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+    let verified = bearerToken ? verifyAdminToken(bearerToken) : null;
+
+    if (!verified) {
+      const cookies = parseCookies(req.headers.cookie);
+      const cookieToken = cookies[ADMIN_COOKIE_NAME];
+      if (cookieToken && isSameOriginOrCustomHeader(req)) {
+        verified = verifyAdminToken(cookieToken);
+      }
     }
-    const verified = verifyAdminToken(cookieToken);
+
     if (!verified) {
       clearAdminSessionCookie(req, res);
       res.json({ authenticated: false });
@@ -1243,6 +1403,197 @@ async function startServer() {
     const next = readStoredOrders().filter((o) => o.id !== oid && o.orderId !== oid);
     writeStoredOrders(next);
     res.json({ ok: true });
+  });
+
+  // Direct Customer Account Routes (Phone/Email + Password, no Google OAuth required)
+  app.post('/api/customer/register', publicWriteLimiter, (req, res) => {
+    const body = req.body || {};
+    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 120) : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
+    const email = typeof body.email === 'string' ? body.email.trim().toLowerCase().slice(0, 160) : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+
+    const normPhone = normalizePhone(phone);
+    if (name.length < 2) {
+      res.status(400).json({ error: 'Please enter your full name (at least 2 characters).' });
+      return;
+    }
+    if (normPhone.length < 6) {
+      res.status(400).json({ error: 'Please enter a valid mobile number.' });
+      return;
+    }
+    if (password.length < 4 || password.length > 100) {
+      res.status(400).json({ error: 'Password must be at least 4 characters.' });
+      return;
+    }
+
+    const customers = readStoredCustomers();
+    const duplicate = customers.find(
+      (c) => normalizePhone(c.phone) === normPhone || (email && c.email && c.email.toLowerCase() === email)
+    );
+    if (duplicate) {
+      res.status(409).json({ error: 'An account with this phone number or email already exists. Please sign in.' });
+      return;
+    }
+
+    const { salt, hash } = hashPasscode(password);
+    const now = new Date().toISOString();
+    const record: StoredCustomerRecord = {
+      id: `cust_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`,
+      name,
+      phone,
+      email,
+      salt,
+      hash,
+      addresses: [],
+      createdAt: now,
+      updatedAt: now,
+    };
+    writeStoredCustomers([record, ...customers].slice(0, 5000));
+    const token = signCustomerToken(record.id);
+    setCustomerSessionCookie(req, res, token);
+    res.json({ ok: true, token, customer: toPublicCustomer(record) });
+  });
+
+  app.post('/api/customer/login', adminAuthLimiter, (req, res) => {
+    const body = req.body || {};
+    const identifier = typeof body.identifier === 'string' ? body.identifier.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!identifier || !password) {
+      res.status(400).json({ error: 'Phone/email and password are required.' });
+      return;
+    }
+    const normPhone = normalizePhone(identifier);
+    const lowerEmail = identifier.toLowerCase();
+    const customers = readStoredCustomers();
+    const found = customers.find(
+      (c) => (normPhone.length >= 6 && normalizePhone(c.phone) === normPhone) || (c.email && c.email.toLowerCase() === lowerEmail)
+    );
+    if (!found || !verifyPasscodeHash(password, { salt: found.salt, hash: found.hash, updatedAt: found.updatedAt })) {
+      res.status(401).json({ error: 'Invalid phone/email or password.' });
+      return;
+    }
+    const token = signCustomerToken(found.id);
+    setCustomerSessionCookie(req, res, token);
+    res.json({ ok: true, token, customer: toPublicCustomer(found) });
+  });
+
+  app.get('/api/customer/session', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const token = signCustomerToken(customer.id);
+    setCustomerSessionCookie(req, res, token);
+    res.json({ authenticated: true, token, customer: toPublicCustomer(customer) });
+  });
+
+  app.post('/api/customer/logout', (req, res) => {
+    clearCustomerSessionCookie(req, res);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/customer/addresses', (req, res) => {
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.status(401).json({ error: 'Customer authentication required.' });
+      return;
+    }
+    const body = req.body || {};
+    const label = typeof body.label === 'string' ? body.label.trim().slice(0, 60) : 'Home';
+    const recipientName = typeof body.recipientName === 'string' ? body.recipientName.trim().slice(0, 120) : '';
+    const phone = typeof body.phone === 'string' ? body.phone.trim().slice(0, 32) : '';
+    const district = typeof body.district === 'string' ? body.district.trim().slice(0, 80) : 'Dhaka';
+    const address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : '';
+    if (recipientName.length < 2 || phone.length < 6 || address.length < 4) {
+      res.status(400).json({ error: 'Valid recipient name, phone, and address are required.' });
+      return;
+    }
+    const newAddr: CustomerAddressRecord = {
+      id: typeof body.id === 'string' && body.id.trim() ? body.id.trim().slice(0, 64) : `addr_${Date.now()}`,
+      label: label || 'Home',
+      recipientName,
+      phone,
+      district,
+      address,
+      isDefault: customer.addresses.length === 0,
+      updatedAt: new Date().toISOString(),
+    };
+    const customers = readStoredCustomers();
+    const idx = customers.findIndex((c) => c.id === customer.id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Customer not found.' });
+      return;
+    }
+    const updatedAddresses = [newAddr, ...customers[idx].addresses.filter((a) => a.id !== newAddr.id)].slice(0, 20);
+    customers[idx] = { ...customers[idx], addresses: updatedAddresses, updatedAt: new Date().toISOString() };
+    writeStoredCustomers(customers);
+    res.json({ ok: true, addresses: updatedAddresses });
+  });
+
+  app.delete('/api/customer/addresses/:id', (req, res) => {
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.status(401).json({ error: 'Customer authentication required.' });
+      return;
+    }
+    const addrId = String(req.params.id || '').trim();
+    const customers = readStoredCustomers();
+    const idx = customers.findIndex((c) => c.id === customer.id);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Customer not found.' });
+      return;
+    }
+    const updatedAddresses = customers[idx].addresses.filter((a) => a.id !== addrId);
+    customers[idx] = { ...customers[idx], addresses: updatedAddresses, updatedAt: new Date().toISOString() };
+    writeStoredCustomers(customers);
+    res.json({ ok: true, addresses: updatedAddresses });
+  });
+
+  app.get('/api/customer/orders', (req, res) => {
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.status(401).json({ error: 'Customer authentication required.' });
+      return;
+    }
+    const normCustPhone = normalizePhone(customer.phone);
+    const allOrders = readStoredOrders();
+    const matching = allOrders.filter(
+      (o) =>
+        o.userId === customer.id ||
+        (normCustPhone.length >= 6 && normalizePhone(o.customerPhone) === normCustPhone) ||
+        (customer.email && o.customerEmail && o.customerEmail.toLowerCase() === customer.email.toLowerCase())
+    );
+    res.json({ orders: matching });
+  });
+
+  app.post('/api/customer/orders/:id/cancel', (req, res) => {
+    const customer = getAuthenticatedCustomer(req);
+    if (!customer) {
+      res.status(401).json({ error: 'Customer authentication required.' });
+      return;
+    }
+    const oid = String(req.params.id || '').trim();
+    const normCustPhone = normalizePhone(customer.phone);
+    const list = readStoredOrders();
+    const idx = list.findIndex(
+      (o) =>
+        (o.id === oid || o.orderId === oid) &&
+        (o.userId === customer.id || (normCustPhone.length >= 6 && normalizePhone(o.customerPhone) === normCustPhone))
+    );
+    if (idx < 0) {
+      res.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    if (list[idx].status !== 'pending') {
+      res.status(400).json({ error: 'Only pending orders can be cancelled.' });
+      return;
+    }
+    list[idx] = { ...list[idx], status: 'cancelled', updatedAt: new Date().toISOString() };
+    writeStoredOrders(list);
+    res.json({ ok: true, order: list[idx] });
   });
 
   // Vite middleware in dev, static dist in production

@@ -34,6 +34,11 @@ import { ProductDetailView } from './components/ProductDetailView';
 import { SafeImage } from './components/SafeImage';
 import { CatalogSnapshot, getDefaultSnapshot, loadZeroReadCatalog } from './lib/catalogSync';
 import {
+  DirectCustomer,
+  getStoredCustomerSession,
+  restoreCustomerSession,
+} from './lib/customerAuth';
+import {
   auth,
   db,
   googleProvider,
@@ -50,6 +55,7 @@ import { CartItem, CustomerAddress, Language, Order, Product } from './types';
 const CART_KEY = 'cr7_cart_v1';
 const RECENT_KEY = 'cr7_recent_v1';
 const WISHLIST_KEY = 'cr7_wishlist_v1';
+const ADMIN_OPEN_KEY = 'cr7_admin_panel_open_v1';
 
 export default function App() {
   const [snapshot, setSnapshot] = useState<CatalogSnapshot>(() => getDefaultSnapshot());
@@ -57,6 +63,9 @@ export default function App() {
 
   // Auth & User Profile
   const [user, setUser] = useState<User | null>(null);
+  const [directCustomer, setDirectCustomer] = useState<DirectCustomer | null>(
+    () => getStoredCustomerSession()?.customer || null
+  );
   const [authReady, setAuthReady] = useState(false);
   const [isGoogleAdmin, setIsGoogleAdmin] = useState(false);
   const [savedAddresses, setSavedAddresses] = useState<CustomerAddress[]>([]);
@@ -105,7 +114,13 @@ export default function App() {
   const [compareOpen, setCompareOpen] = useState(false);
   const [trackOpen, setTrackOpen] = useState(false);
   const [trackInitialId, setTrackInitialId] = useState('');
-  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminOpen, setAdminOpen] = useState<boolean>(() => {
+    try {
+      return window.location.hash === '#admin' || localStorage.getItem(ADMIN_OPEN_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
 
   // Newsletter & Feedback
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -123,14 +138,27 @@ export default function App() {
   const [homeRevError, setHomeRevError] = useState('');
 
   useEffect(() => {
-    if (user?.displayName && !homeRevAuthor) {
-      setHomeRevAuthor(user.displayName);
+    const fallbackName = user?.displayName || directCustomer?.name || '';
+    if (fallbackName && !homeRevAuthor) {
+      setHomeRevAuthor(fallbackName);
     }
-  }, [user?.displayName]);
+  }, [user?.displayName, directCustomer?.name]);
 
   // Secret 5-click Logo Trigger
   const secretTapCount = useRef(0);
   const secretTapTimer = useRef<number | null>(null);
+
+  const openAdminPanel = useCallback(() => {
+    setAdminOpen(true);
+    try {
+      localStorage.setItem(ADMIN_OPEN_KEY, '1');
+      if (window.location.hash !== '#admin') {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}#admin`);
+      }
+    } catch {
+      // ignore
+    }
+  }, []);
 
   const handleSecretLogoClick = () => {
     secretTapCount.current += 1;
@@ -140,13 +168,16 @@ export default function App() {
     }, 2000);
     if (secretTapCount.current >= 5) {
       secretTapCount.current = 0;
-      setAdminOpen(true);
+      openAdminPanel();
     }
   };
 
-  // Startup connection check & Zero-Read catalog load
+  // Startup connection check, direct customer session restore, & Zero-Read catalog load
   useEffect(() => {
     void testConnection();
+    void restoreCustomerSession().then((cust) => {
+      setDirectCustomer(cust);
+    });
     void loadZeroReadCatalog((fresh) => {
       setSnapshot(fresh);
     }).then((initial) => {
@@ -171,7 +202,7 @@ export default function App() {
     const syncFromUrl = () => {
       const h = window.location.hash;
       if (h === '#admin') {
-        setAdminOpen(true);
+        openAdminPanel();
       } else if (h.startsWith('#track')) {
         const parts = h.split('/');
         if (parts[1]) setTrackInitialId(parts[1]);
@@ -216,7 +247,7 @@ export default function App() {
       setAuthReady(true);
       if (!fbUser) {
         setIsGoogleAdmin(false);
-        setSavedAddresses([]);
+        setSavedAddresses(directCustomer?.addresses || []);
         return;
       }
 
@@ -267,6 +298,12 @@ export default function App() {
     return unsub;
   }, [loadAddresses]);
 
+  useEffect(() => {
+    if (!user) {
+      setSavedAddresses(directCustomer?.addresses || []);
+    }
+  }, [user, directCustomer]);
+
   // Persist local cart / wishlist / recent
   useEffect(() => {
     try {
@@ -314,9 +351,13 @@ export default function App() {
       const msg = err instanceof Error ? err.message : String(err);
       if (!msg.includes('popup-closed-by-user')) {
         setAuthToast(
-          lang === 'bn'
-            ? 'Google সাইন-ইন সম্পন্ন করা যায়নি। পপ-আপ ব্লক থাকলে অনুমোদন দিন।'
-            : 'Google Sign-In could not complete. Please allow popups and try again.'
+          msg.includes('unauthorized-domain')
+            ? lang === 'bn'
+              ? 'Google সাইন-ইন এই ডোমেইনে অনুমোদিত নয় — মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে সরাসরি অ্যাকাউন্ট তৈরি বা লগইন করুন।'
+              : 'Google Sign-In is not authorized on this domain — please use the direct phone & password account option.'
+            : lang === 'bn'
+              ? 'Google সাইন-ইন সম্পন্ন করা যায়নি। মোবাইল নম্বর ও পাসওয়ার্ড দিয়ে সরাসরি লগইন করতে পারেন।'
+              : 'Google Sign-In could not complete. You can sign in directly using your mobile number and password.'
         );
         window.setTimeout(() => setAuthToast(''), 5000);
       }
@@ -1499,8 +1540,8 @@ export default function App() {
           onAddMultipleToCart={addMultipleToCart}
           onSubmitReview={handleSubmitReview}
           onSignIn={handleGoogleSignIn}
-          authorDefaultName={user?.displayName || ''}
-          isSignedIn={Boolean(user)}
+          authorDefaultName={user?.displayName || directCustomer?.name || ''}
+          isSignedIn={Boolean(user || directCustomer)}
         />
       )}
 
@@ -1529,6 +1570,7 @@ export default function App() {
         items={cart}
         config={config}
         user={user}
+        directCustomer={directCustomer}
         savedAddresses={savedAddresses}
         onClose={() => setCheckoutOpen(false)}
         onOrderSuccess={(ord) => {
@@ -1565,6 +1607,8 @@ export default function App() {
         open={accountOpen}
         lang={lang}
         user={user}
+        directCustomer={directCustomer}
+        onDirectCustomerChange={(cust) => setDirectCustomer(cust)}
         wishlistIds={wishlistIds}
         products={activeProducts}
         savedAddresses={savedAddresses}
@@ -1594,8 +1638,13 @@ export default function App() {
         snapshot={snapshot}
         onClose={() => {
           setAdminOpen(false);
+          try {
+            localStorage.removeItem(ADMIN_OPEN_KEY);
+          } catch {
+            // ignore
+          }
           if (window.location.hash === '#admin') {
-            window.history.replaceState(null, '', window.location.pathname);
+            window.history.replaceState(null, '', window.location.pathname + window.location.search);
           }
         }}
         onSnapshotUpdated={(next) => setSnapshot(next)}
