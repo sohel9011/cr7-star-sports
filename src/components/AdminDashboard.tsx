@@ -27,6 +27,7 @@ import {
   LayoutDashboard,
   Lock,
   Mail,
+  Menu,
   MessageSquare,
   Package,
   Palette,
@@ -159,6 +160,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   onGoogleAdminSignIn,
 }) => {
   const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   // Server admin session token kept strictly in JS memory
   const [serverToken, setServerToken] = useState<string | null>(null);
@@ -185,6 +187,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
   // Products tab
   const [productSearch, setProductSearch] = useState('');
+  const [newPhotoUrl, setNewPhotoUrl] = useState('');
+
+  const guessColorHex = (name: string, idx = 0): string => {
+    const s = String(name || '').toLowerCase();
+    if (s.includes('black') || s.includes('কালো') || s.includes('obsidian') || s.includes('charcoal')) return '#111827';
+    if (s.includes('white') || s.includes('সাদা') || s.includes('ivory') || s.includes('cream')) return '#F3F4F6';
+    if (s.includes('maroon') || s.includes('মেরুন')) return '#7F1D1D';
+    if (s.includes('red') || s.includes('লাল') || s.includes('crimson')) return '#DC2626';
+    if (s.includes('navy') || s.includes('নেভি')) return '#1E3A8A';
+    if (s.includes('blue') || s.includes('নীল')) return '#2563EB';
+    if (s.includes('green') || s.includes('সবুজ')) return '#059669';
+    if (s.includes('yellow') || s.includes('হলুদ') || s.includes('gold')) return '#EAB308';
+    if (s.includes('orange') || s.includes('কমলা')) return '#EA580C';
+    if (s.includes('pink') || s.includes('গোলাপী') || s.includes('গোলাপি')) return '#EC4899';
+    if (s.includes('purple') || s.includes('বেগুনি')) return '#7C3AED';
+    if (s.includes('gray') || s.includes('grey') || s.includes('ash') || s.includes('অ্যাশ') || s.includes('ধূসর')) return '#6B7280';
+    if (s.includes('brown') || s.includes('বাদামী')) return '#78350F';
+    const palette = ['#111827', '#C81E1E', '#1D4ED8', '#047857', '#7C3AED', '#D97706'];
+    return palette[idx % palette.length];
+  };
 
   // Add/Edit Product form
   const emptyProductForm = (): {
@@ -196,15 +218,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     descBn: string;
     categoryId: string;
     sku: string;
-    regularPrice: number;
-    salePrice: number;
-    wholesalePrice: number;
-    minWholesaleQty: number;
-    costPrice: number;
-    discountPercent: number;
-    stock: number;
-    lowStockThreshold: number;
+    regularPrice: number | '';
+    salePrice: number | '';
+    wholesalePrice: number | '';
+    minWholesaleQty: number | '';
+    costPrice: number | '';
+    discountPercent: number | '';
+    stock: number | '';
+    lowStockThreshold: number | '';
     sizesText: string;
+    colorsText: string;
     youtubeUrl: string;
     sections: string[];
     active: boolean;
@@ -216,28 +239,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     nameBn: '',
     descEn: '',
     descBn: '',
-    categoryId: snapshot.categories[0]?.id || 'cat_mens',
+    categoryId: '',
     sku: '',
-    regularPrice: 1200,
-    salePrice: 950,
-    wholesalePrice: 750,
-    minWholesaleQty: 5,
-    costPrice: 550,
-    discountPercent: 21,
-    stock: 25,
-    lowStockThreshold: 5,
-    sizesText: 'M, L, XL, XXL',
+    regularPrice: '',
+    salePrice: '',
+    wholesalePrice: '',
+    minWholesaleQty: '',
+    costPrice: '',
+    discountPercent: '',
+    stock: '',
+    lowStockThreshold: '',
+    sizesText: '',
+    colorsText: '',
     youtubeUrl: '',
-    sections: ['new_arrivals', 'featured'],
+    sections: [],
     active: true,
-    images: [
-      {
-        url: '/src/assets/images/product_jersey_pro_1796458590147.jpg',
-        colorName: 'Crimson Black',
-        colorNameBn: 'ক্রিমসন ব্ল্যাক',
-        colorHex: '#111827',
-      },
-    ],
+    images: [],
   });
   const [prodForm, setProdForm] = useState(emptyProductForm);
 
@@ -672,6 +689,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       notify('Please sign in with Google Admin to save products.');
       return;
     }
+    if (!prodForm.categoryId) {
+      notify('Please select a category.');
+      return;
+    }
+    if (prodForm.images.length === 0) {
+      notify('Please upload or add at least one product photo.');
+      return;
+    }
     setSaving(true);
     const id = prodForm.isNew
       ? sanitizeId(`prod_${prodForm.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '_')}_${Date.now().toString(36)}`)
@@ -681,12 +706,26 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       .split(',')
       .map((s) => s.trim())
       .filter(Boolean);
-    const colors = prodForm.images.map((i) => i.colorName).filter(Boolean);
+    const colors = prodForm.colorsText
+      .split(',')
+      .map((c) => c.trim())
+      .filter(Boolean);
+    const mappedImages: ProductImage[] = prodForm.images.map((im, idx) => {
+      const col = colors[idx] || im.colorName || colors[0] || 'Standard';
+      return {
+        url: im.url,
+        colorName: col,
+        colorNameBn: col,
+        colorHex: guessColorHex(col, idx),
+      };
+    });
 
     try {
       const existingSnap = prodForm.isNew ? null : await getDoc(doc(db, 'products', id));
       const shouldCreate = prodForm.isNew || !existingSnap?.exists();
       const batch = writeBatch(db);
+      const regPrice = Number(prodForm.regularPrice) || 0;
+      const salePrice = prodForm.salePrice !== '' ? Number(prodForm.salePrice) : regPrice;
       const productPayload = {
         id,
         slug: prodForm.nameEn.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 120) || id,
@@ -698,18 +737,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         categoryNameEn: cat?.nameEn || '',
         categoryNameBn: cat?.nameBn || '',
         sku: prodForm.sku.trim(),
-        regularPrice: Number(prodForm.regularPrice) || 0,
-        salePrice: Number(prodForm.salePrice) || 0,
+        regularPrice: regPrice,
+        salePrice,
         wholesalePrice: Number(prodForm.wholesalePrice) || 0,
         minWholesaleQty: Number(prodForm.minWholesaleQty) || 5,
-        discountPercent: Number(prodForm.discountPercent) || 0,
+        discountPercent:
+          prodForm.discountPercent !== ''
+            ? Number(prodForm.discountPercent) || 0
+            : regPrice > salePrice && regPrice > 0
+              ? Math.round(((regPrice - salePrice) / regPrice) * 100)
+              : 0,
         stock: Number(prodForm.stock) || 0,
         lowStockThreshold: Number(prodForm.lowStockThreshold) || 5,
         sizes,
         colors,
-        images: prodForm.images,
+        images: mappedImages,
         youtubeUrl: prodForm.youtubeUrl.trim(),
-        sections: prodForm.sections,
+        sections: prodForm.sections.length > 0 ? prodForm.sections : ['new_arrivals'],
         active: prodForm.active,
         rating: 4.9,
         reviewCount: 0,
@@ -730,6 +774,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
       await bumpVersionAndRefresh();
       await loadAdminFirestoreCollections();
       setProdForm(emptyProductForm());
+      setNewPhotoUrl('');
       setActiveTab('products');
       notify('Product saved & catalog synced!');
     } catch (err) {
@@ -739,27 +784,39 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     }
   };
 
-  const handleImageFileUpload = (idx: number, file: File) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        const maxW = 720;
-        const scale = Math.min(1, maxW / img.width);
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        const ctx = canvas.getContext('2d');
-        ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-        setProdForm((prev) => ({
-          ...prev,
-          images: prev.images.map((item, i) => (i === idx ? { ...item, url: dataUrl } : item)),
-        }));
-      };
-      img.src = String(reader.result);
-    };
-    reader.readAsDataURL(file);
+  const handleMultiPhotoUpload = async (fileList: FileList | null) => {
+    const files = Array.from(fileList || []).filter((f) => f.type.startsWith('image/') || !f.type);
+    if (files.length === 0) return;
+    const compress = (file: File) =>
+      new Promise<string>((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = String(reader.result || '');
+          const img = new Image();
+          img.onerror = () => resolve(dataUrl);
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 720;
+            const scale = Math.min(1, maxW / (img.width || maxW));
+            canvas.width = Math.round((img.width || maxW) * scale);
+            canvas.height = Math.round((img.height || maxW) * scale);
+            const ctx = canvas.getContext('2d');
+            ctx?.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+          };
+          img.src = dataUrl;
+        };
+        reader.readAsDataURL(file);
+      });
+    const urls = (await Promise.all(files.map(compress))).filter(Boolean);
+    if (urls.length === 0) return;
+    setProdForm((prev) => ({
+      ...prev,
+      images: [
+        ...prev.images,
+        ...urls.map((url) => ({ url, colorName: 'Standard', colorNameBn: 'স্ট্যান্ডার্ড', colorHex: '#111827' })),
+      ],
+    }));
   };
 
   const handleUpdateOrderStatus = async (order: Order, nextStatus: OrderStatus, paymentVerified?: boolean) => {
@@ -971,9 +1028,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     <div className="fixed inset-0 z-50 bg-gray-100 flex flex-col overflow-hidden">
       {/* Top Admin Header */}
       <header className="bg-white border-b border-gray-200 px-4 sm:px-6 py-3 flex items-center justify-between gap-4 no-print">
-        <div className="flex items-center gap-3">
-          <span className="text-base font-bold text-gray-900">{snapshot.config.brandName}</span>
-          <span className="text-xs text-gray-500">Admin Console</span>
+        <div className="flex items-center gap-3 min-w-0">
+          {isUnlocked && (
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              className="p-2 rounded-lg border border-gray-300 text-gray-800 hover:bg-gray-100 shrink-0"
+              aria-label="Open Admin Menu"
+            >
+              <Menu className="w-5 h-5" />
+            </button>
+          )}
+          <div className="min-w-0">
+            <span className="text-base font-bold text-gray-900 block truncate">{snapshot.config.brandName}</span>
+            <span className="text-xs text-gray-500 block truncate">
+              {ADMIN_TABS.find((tItem) => tItem.id === activeTab)?.label || 'Admin Console'}
+            </span>
+          </div>
         </div>
         <div className="flex items-center gap-2.5">
           {toastMsg && (
@@ -1056,43 +1127,52 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
         </div>
       ) : (
         <div className="flex-1 flex overflow-hidden no-print">
-          {/* Left 18-Tab Sidebar */}
-          <aside className="w-60 bg-white border-r border-gray-200 overflow-y-auto p-3 space-y-1 shrink-0 hidden md:block">
-            {ADMIN_TABS.map((tItem) => {
-              const Icon = tItem.icon;
-              const active = activeTab === tItem.id;
-              return (
-                <button
-                  key={tItem.id}
-                  type="button"
-                  onClick={() => setActiveTab(tItem.id)}
-                  className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition-colors ${
-                    active ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
-                  }`}
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  <span className="truncate">{tItem.label}</span>
-                </button>
-              );
-            })}
-          </aside>
+          {/* Slide-Out Side Navigation Drawer */}
+          {drawerOpen && (
+            <div
+              className="fixed inset-0 z-[70] bg-slate-900/50 backdrop-blur-xs flex"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setDrawerOpen(false);
+              }}
+            >
+              <aside className="w-64 max-w-[82vw] h-full bg-white border-r border-gray-200 overflow-y-auto p-3 space-y-1 shadow-2xl">
+                <div className="flex items-center justify-between px-2 pb-2.5 mb-2 border-b border-gray-200">
+                  <span className="text-xs font-bold uppercase tracking-wider text-gray-500">Admin Menu</span>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    className="p-1.5 rounded-lg border border-gray-200 text-gray-600 hover:bg-gray-100"
+                    aria-label="Close Admin Menu"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                {ADMIN_TABS.map((tItem) => {
+                  const Icon = tItem.icon;
+                  const active = activeTab === tItem.id;
+                  return (
+                    <button
+                      key={tItem.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveTab(tItem.id);
+                        setDrawerOpen(false);
+                      }}
+                      className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-semibold text-left transition-colors ${
+                        active ? 'bg-gray-900 text-white' : 'text-gray-700 hover:bg-gray-100'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4 shrink-0" />
+                      <span className="truncate">{tItem.label}</span>
+                    </button>
+                  );
+                })}
+              </aside>
+            </div>
+          )}
 
           {/* Main Admin Workspace */}
           <main className="flex-1 overflow-y-auto p-4 sm:p-8 space-y-6">
-            {/* Mobile Tab Selector */}
-            <div className="md:hidden">
-              <select
-                value={activeTab}
-                onChange={(e) => setActiveTab(e.target.value as AdminTabId)}
-                className="w-full rounded-xl border border-gray-300 px-3 py-2.5 text-sm font-semibold bg-white"
-              >
-                {ADMIN_TABS.map((tItem) => (
-                  <option key={tItem.id} value={tItem.id}>
-                    {tItem.label}
-                  </option>
-                ))}
-              </select>
-            </div>
 
             {!isGoogleAdmin && (
               <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 flex flex-wrap items-center justify-between gap-3">
@@ -1277,6 +1357,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       stock: p.stock,
                                       lowStockThreshold: p.lowStockThreshold || 5,
                                       sizesText: (p.sizes || []).join(', '),
+                                      colorsText: (p.colors?.length ? p.colors : (p.images || []).map((i) => i.colorName).filter(Boolean)).join(', '),
                                       youtubeUrl: p.youtubeUrl || '',
                                       sections: p.sections || [],
                                       active: p.active,
@@ -1310,6 +1391,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                                       stock: p.stock,
                                       lowStockThreshold: p.lowStockThreshold || 5,
                                       sizesText: (p.sizes || []).join(', '),
+                                      colorsText: (p.colors?.length ? p.colors : (p.images || []).map((i) => i.colorName).filter(Boolean)).join(', '),
                                       youtubeUrl: p.youtubeUrl || '',
                                       sections: p.sections || [],
                                       active: true,
@@ -1394,14 +1476,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Category</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Category *</label>
                     <select
+                      required
                       value={prodForm.categoryId}
                       onChange={(e) => setProdForm({ ...prodForm, categoryId: e.target.value })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs bg-white"
                     >
+                      <option value="">-- Select Category --</option>
                       {snapshot.categories.map((c) => (
                         <option key={c.id} value={c.id}>
                           {c.nameBn} ({c.nameEn})
@@ -1412,6 +1496,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">SKU</label>
                     <input
+                      placeholder="e.g. CR7-101"
                       value={prodForm.sku}
                       onChange={(e) => setProdForm({ ...prodForm, sku: e.target.value })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs"
@@ -1420,8 +1505,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Sizes (comma separated)</label>
                     <input
+                      placeholder="e.g. M, L, XL, XXL"
                       value={prodForm.sizesText}
                       onChange={(e) => setProdForm({ ...prodForm, sizesText: e.target.value })}
+                      className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Colors (comma separated)</label>
+                    <input
+                      placeholder="e.g. Black, White, Red"
+                      value={prodForm.colorsText}
+                      onChange={(e) => setProdForm({ ...prodForm, colorsText: e.target.value })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs"
                     />
                   </div>
@@ -1429,8 +1524,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Stock Qty</label>
                     <input
                       type="number"
+                      placeholder="e.g. 50"
                       value={prodForm.stock}
-                      onChange={(e) => setProdForm({ ...prodForm, stock: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, stock: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
@@ -1438,20 +1534,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
 
                 <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Regular Price (৳)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Regular Price (৳) *</label>
                     <input
+                      required
                       type="number"
+                      placeholder="e.g. 1500"
                       value={prodForm.regularPrice}
-                      onChange={(e) => setProdForm({ ...prodForm, regularPrice: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, regularPrice: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-700 mb-1">Sale Price (৳)</label>
+                    <label className="block text-xs font-semibold text-gray-700 mb-1">Sale Price (৳) *</label>
                     <input
+                      required
                       type="number"
+                      placeholder="e.g. 1190"
                       value={prodForm.salePrice}
-                      onChange={(e) => setProdForm({ ...prodForm, salePrice: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, salePrice: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
@@ -1459,8 +1559,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Wholesale (৳)</label>
                     <input
                       type="number"
+                      placeholder="Optional"
                       value={prodForm.wholesalePrice}
-                      onChange={(e) => setProdForm({ ...prodForm, wholesalePrice: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, wholesalePrice: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
@@ -1468,8 +1569,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Min WS Qty</label>
                     <input
                       type="number"
+                      placeholder="e.g. 5"
                       value={prodForm.minWholesaleQty}
-                      onChange={(e) => setProdForm({ ...prodForm, minWholesaleQty: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, minWholesaleQty: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
@@ -1477,8 +1579,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                     <label className="block text-xs font-semibold text-gray-700 mb-1">Cost Price (Private ৳)</label>
                     <input
                       type="number"
+                      placeholder="Optional"
                       value={prodForm.costPrice}
-                      onChange={(e) => setProdForm({ ...prodForm, costPrice: Number(e.target.value) })}
+                      onChange={(e) => setProdForm({ ...prodForm, costPrice: e.target.value === '' ? '' : Number(e.target.value) })}
                       className="w-full rounded-lg border border-gray-300 px-3 py-2 text-xs font-mono-num"
                     />
                   </div>
@@ -1494,94 +1597,63 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
                   />
                 </div>
 
-                {/* Multi-Image + Separate Color Name per Image */}
+                {/* Product Photos Upload (Gallery Multi-Select or URL) */}
                 <div className="p-4 rounded-xl border border-gray-200 bg-gray-50 space-y-3">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-bold text-gray-900">Product Photos & Per-Photo Color Names</span>
+                  <label className="block text-xs font-bold text-gray-900">Product Photos * (Upload from Gallery or Paste URL)</label>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    onChange={(e) => {
+                      handleMultiPhotoUpload(e.target.files);
+                      e.target.value = '';
+                    }}
+                    className="block w-full text-xs text-gray-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-gray-900 file:text-white hover:file:bg-gray-800"
+                  />
+                  <div className="flex gap-2">
+                    <input
+                      placeholder="Or paste image URL (https://...)"
+                      value={newPhotoUrl}
+                      onChange={(e) => setNewPhotoUrl(e.target.value)}
+                      className="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-xs bg-white"
+                    />
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={() => {
+                        const url = newPhotoUrl.trim();
+                        if (!url) return;
                         setProdForm((p) => ({
                           ...p,
-                          images: [
-                            ...p.images,
-                            { url: '', colorName: 'New Color', colorNameBn: 'নতুন কালার', colorHex: '#111827' },
-                          ],
-                        }))
-                      }
-                      className="text-xs font-semibold text-gray-900 underline"
+                          images: [...p.images, { url, colorName: 'Standard', colorNameBn: 'স্ট্যান্ডার্ড', colorHex: '#111827' }],
+                        }));
+                        setNewPhotoUrl('');
+                      }}
+                      className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white text-xs font-semibold hover:bg-gray-100"
                     >
-                      + Add Another Photo / Color
+                      + Add URL
                     </button>
                   </div>
-                  {prodForm.images.map((img, idx) => (
-                    <div key={idx} className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-white p-2.5 rounded-lg border border-gray-200">
-                      <input
-                        placeholder="Image URL or upload"
-                        value={img.url}
-                        onChange={(e) =>
-                          setProdForm((p) => ({
-                            ...p,
-                            images: p.images.map((it, i) => (i === idx ? { ...it, url: e.target.value } : it)),
-                          }))
-                        }
-                        className="sm:col-span-4 rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="file"
-                        accept="image/*"
-                        onChange={(e) => {
-                          const f = e.target.files?.[0];
-                          if (f) handleImageFileUpload(idx, f);
-                        }}
-                        className="sm:col-span-2 text-[11px]"
-                      />
-                      <input
-                        placeholder="Color Name (EN)"
-                        value={img.colorName}
-                        onChange={(e) =>
-                          setProdForm((p) => ({
-                            ...p,
-                            images: p.images.map((it, i) => (i === idx ? { ...it, colorName: e.target.value } : it)),
-                          }))
-                        }
-                        className="sm:col-span-2 rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        placeholder="কালারের নাম (BN)"
-                        value={img.colorNameBn}
-                        onChange={(e) =>
-                          setProdForm((p) => ({
-                            ...p,
-                            images: p.images.map((it, i) => (i === idx ? { ...it, colorNameBn: e.target.value } : it)),
-                          }))
-                        }
-                        className="sm:col-span-2 rounded border border-gray-300 px-2.5 py-1.5 text-xs"
-                      />
-                      <input
-                        type="color"
-                        value={img.colorHex}
-                        onChange={(e) =>
-                          setProdForm((p) => ({
-                            ...p,
-                            images: p.images.map((it, i) => (i === idx ? { ...it, colorHex: e.target.value } : it)),
-                          }))
-                        }
-                        className="sm:col-span-1 h-8 w-full rounded border border-gray-300"
-                      />
-                      {prodForm.images.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setProdForm((p) => ({ ...p, images: p.images.filter((_, i) => i !== idx) }))
-                          }
-                          className="text-red-600 text-xs font-bold"
-                        >
-                          ×
-                        </button>
-                      )}
+                  {prodForm.images.length > 0 ? (
+                    <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+                      {prodForm.images.map((img, idx) => (
+                        <div key={idx} className="relative bg-white p-1.5 rounded-lg border border-gray-200">
+                          <SafeImage src={img.url} alt={`Photo ${idx + 1}`} className="w-full aspect-square object-cover rounded" />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setProdForm((p) => ({ ...p, images: p.images.filter((_, i) => i !== idx) }))
+                            }
+                            className="absolute top-2 right-2 w-5 h-5 rounded-full bg-gray-900/80 text-white text-xs font-bold flex items-center justify-center hover:bg-red-600"
+                            title="Remove photo"
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))}
                     </div>
-                  ))}
+                  ) : (
+                    <p className="text-xs text-gray-500">No photos selected yet. Choose images above to upload.</p>
+                  )}
                 </div>
 
                 {/* Homepage Section Placements */}

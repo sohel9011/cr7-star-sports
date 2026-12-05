@@ -70,6 +70,18 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     ];
   }, [product]);
 
+  const colorOptions: ProductImage[] = useMemo(() => {
+    if (product.colors && product.colors.length > 0) {
+      return product.colors.map((c, idx) => ({
+        url: (images[idx] || images[0]).url,
+        colorName: c,
+        colorNameBn: c,
+        colorHex: (images[idx] || images[0]).colorHex || '#111827',
+      }));
+    }
+    return images;
+  }, [product.colors, images]);
+
   const availableSizes = product.sizes && product.sizes.length > 0 ? product.sizes : ['Free Size'];
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoomActive, setZoomActive] = useState(false);
@@ -80,9 +92,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const [variantRows, setVariantRows] = useState<VariantSelectionRow[]>(() => [
     {
       rowId: `row_${Date.now()}_0`,
-      colorName: images[0].colorName,
-      colorNameBn: images[0].colorNameBn || images[0].colorName,
-      colorHex: images[0].colorHex || '#111827',
+      colorName: colorOptions[0].colorName,
+      colorNameBn: colorOptions[0].colorNameBn || colorOptions[0].colorName,
+      colorHex: colorOptions[0].colorHex || '#111827',
       image: images[0].url,
       size: availableSizes[0],
       qty: 1,
@@ -111,9 +123,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     setVariantRows([
       {
         rowId: `row_${Date.now()}_0`,
-        colorName: images[0].colorName,
-        colorNameBn: images[0].colorNameBn || images[0].colorName,
-        colorHex: images[0].colorHex || '#111827',
+        colorName: colorOptions[0].colorName,
+        colorNameBn: colorOptions[0].colorNameBn || colorOptions[0].colorName,
+        colorHex: colorOptions[0].colorHex || '#111827',
         image: images[0].url,
         size: availableSizes[0],
         qty: 1,
@@ -121,6 +133,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     ]);
   }, [product.id]);
 
+  const selectedPhotoUrls = useMemo(() => new Set(variantRows.map((r) => r.image)), [variantRows]);
   const selectedColorNames = useMemo(() => new Set(variantRows.map((r) => r.colorName)), [variantRows]);
   const totalQty = useMemo(() => variantRows.reduce((sum, r) => sum + r.qty, 0), [variantRows]);
 
@@ -134,21 +147,22 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   const effectiveUnitPrice = isWholesaleActive ? product.wholesalePrice! : product.salePrice;
   const totalPrice = totalQty * effectiveUnitPrice;
 
-  const toggleColorSelection = (img: ProductImage, idx: number) => {
+  const togglePhotoSelection = (img: ProductImage, idx: number) => {
     setActiveImageIdx(idx);
-    const exists = variantRows.some((r) => r.colorName === img.colorName);
+    const matchedColor = colorOptions[Math.min(idx, colorOptions.length - 1)] || img;
+    const exists = variantRows.some((r) => r.image === img.url);
     if (exists) {
       if (variantRows.length > 1) {
-        setVariantRows((prev) => prev.filter((r) => r.colorName !== img.colorName));
+        setVariantRows((prev) => prev.filter((r) => r.image !== img.url));
       }
     } else {
       setVariantRows((prev) => [
         ...prev,
         {
           rowId: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-          colorName: img.colorName,
-          colorNameBn: img.colorNameBn || img.colorName,
-          colorHex: img.colorHex || '#111827',
+          colorName: matchedColor.colorName,
+          colorNameBn: matchedColor.colorNameBn || matchedColor.colorName,
+          colorHex: matchedColor.colorHex || '#111827',
           image: img.url,
           size: availableSizes[0],
           qty: 1,
@@ -157,21 +171,79 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
     }
   };
 
-  const addAnotherSizeForColor = (img: ProductImage) => {
-    const usedSizes = variantRows.filter((r) => r.colorName === img.colorName).map((r) => r.size);
+  const toggleColorSelection = (opt: ProductImage, cIdx: number) => {
+    if (images[cIdx]) setActiveImageIdx(cIdx);
+    const exists = variantRows.some((r) => r.colorName === opt.colorName);
+    if (exists) {
+      if (variantRows.length > 1) {
+        setVariantRows((prev) => prev.filter((r) => r.colorName !== opt.colorName));
+      }
+    } else {
+      setVariantRows((prev) => [
+        ...prev,
+        {
+          rowId: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          colorName: opt.colorName,
+          colorNameBn: opt.colorNameBn || opt.colorName,
+          colorHex: opt.colorHex || '#111827',
+          image: (images[cIdx] || images[activeImageIdx] || images[0]).url,
+          size: availableSizes[0],
+          qty: 1,
+        },
+      ]);
+    }
+  };
+
+  const addAnotherRow = () => {
+    const nextIdx = variantRows.length % colorOptions.length;
+    const nextOpt = colorOptions[nextIdx] || colorOptions[0];
+    const nextPhoto = images[nextIdx] || images[activeImageIdx] || images[0];
+    setVariantRows((prev) => [
+      ...prev,
+      {
+        rowId: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        colorName: nextOpt.colorName,
+        colorNameBn: nextOpt.colorNameBn || nextOpt.colorName,
+        colorHex: nextOpt.colorHex || '#111827',
+        image: nextPhoto.url,
+        size: availableSizes[0],
+        qty: 1,
+      },
+    ]);
+  };
+
+  const addAnotherSizeForRow = (baseRow: VariantSelectionRow) => {
+    const usedSizes = variantRows
+      .filter((r) => r.colorName === baseRow.colorName && r.image === baseRow.image)
+      .map((r) => r.size);
     const nextSize = availableSizes.find((s) => !usedSizes.includes(s)) || availableSizes[0];
     setVariantRows((prev) => [
       ...prev,
       {
         rowId: `row_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-        colorName: img.colorName,
-        colorNameBn: img.colorNameBn || img.colorName,
-        colorHex: img.colorHex || '#111827',
-        image: img.url,
+        colorName: baseRow.colorName,
+        colorNameBn: baseRow.colorNameBn || baseRow.colorName,
+        colorHex: baseRow.colorHex || '#111827',
+        image: baseRow.image,
         size: nextSize,
         qty: 1,
       },
     ]);
+  };
+
+  const updateRowColor = (rowId: string, opt: ProductImage) => {
+    setVariantRows((prev) =>
+      prev.map((r) =>
+        r.rowId === rowId
+          ? {
+              ...r,
+              colorName: opt.colorName,
+              colorNameBn: opt.colorNameBn || opt.colorName,
+              colorHex: opt.colorHex || '#111827',
+            }
+          : r
+      )
+    );
   };
 
   const updateRowSize = (rowId: string, size: string) => {
@@ -296,9 +368,9 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="min-h-screen flex items-start justify-center p-0 sm:p-6">
-        <div className="bg-white w-full max-w-6xl sm:rounded-2xl shadow-2xl overflow-hidden border border-gray-200 my-0 sm:my-4">
+    <div className="min-h-screen w-full bg-white">
+      <div className="min-h-screen flex items-start justify-center">
+        <div className="bg-white w-full max-w-6xl">
           {/* Top sticky bar */}
           <div className="sticky top-0 z-20 flex items-center justify-between px-4 sm:px-6 py-3.5 bg-white/95 backdrop-blur-sm border-b border-gray-200">
             <div className="flex items-center gap-2 text-xs text-gray-500 truncate">
@@ -383,22 +455,23 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 </div>
               </div>
 
-              {/* Multi-Color Photo Selector Grid ("+ নিন" / Color Button) */}
+              {/* Multi-Photo Selector Grid ("+ নিন" / Photo Button) */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-gray-700">
                     {lang === 'bn'
-                      ? 'ছবির নিচে "+ নিন" বাটনে ক্লিক করে একসাথে একাধিক কালার নির্বাচন করুন:'
-                      : 'Click "+ Select" below photos to pick multiple colors at once:'}
+                      ? 'ছবির নিচে "+ নিন" বাটনে ক্লিক করে একসাথে একাধিক ছবি, কালার ও সাইজ নির্বাচন করুন:'
+                      : 'Click "+ Select" below photos to pick multiple photos, colors & sizes at once:'}
                   </p>
                   <span className="text-xs text-gray-500 font-mono-num">
-                    {selectedColorNames.size}/{images.length}
+                    {selectedPhotoUrls.size}/{images.length}
                   </span>
                 </div>
                 <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
                   {images.map((img, idx) => {
-                    const isSelected = selectedColorNames.has(img.colorName);
+                    const isSelected = selectedPhotoUrls.has(img.url);
                     const isFocused = idx === activeImageIdx;
+                    const thumbColor = colorOptions[idx] || img;
                     return (
                       <div
                         key={`${img.colorName}_${idx}`}
@@ -417,7 +490,7 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                         >
                           <SafeImage
                             src={img.url}
-                            alt={img.colorName}
+                            alt={thumbColor.colorName}
                             className="w-full h-full object-cover"
                           />
                         </button>
@@ -425,14 +498,14 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                           <span className="text-[11px] font-medium text-gray-800 truncate flex items-center gap-1">
                             <span
                               className="w-2.5 h-2.5 rounded-full border border-gray-300 shrink-0"
-                              style={{ backgroundColor: img.colorHex || '#111827' }}
+                              style={{ backgroundColor: thumbColor.colorHex || '#111827' }}
                             />
-                            <span className="truncate">{lang === 'bn' ? img.colorNameBn || img.colorName : img.colorName}</span>
+                            <span className="truncate">{lang === 'bn' ? thumbColor.colorNameBn || thumbColor.colorName : thumbColor.colorName}</span>
                           </span>
                         </div>
                         <button
                           type="button"
-                          onClick={() => toggleColorSelection(img, idx)}
+                          onClick={() => togglePhotoSelection(img, idx)}
                           className={`mt-1.5 w-full py-1.5 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 transition-colors ${
                             isSelected
                               ? 'bg-gray-900 text-white'
@@ -509,40 +582,75 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                 </div>
               </div>
 
+              {/* Multi-Color Selector Chips */}
+              {colorOptions.length > 0 && (
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-gray-700">
+                    {lang === 'bn' ? 'কালার নির্বাচন করুন (একাধিক নেওয়া যাবে):' : 'Select Colors (Multiple Allowed):'}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {colorOptions.map((opt, cIdx) => {
+                      const isSel = selectedColorNames.has(opt.colorName);
+                      return (
+                        <button
+                          key={`${opt.colorName}_${cIdx}`}
+                          type="button"
+                          onClick={() => toggleColorSelection(opt, cIdx)}
+                          className={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors ${
+                            isSel
+                              ? 'bg-gray-900 text-white border-gray-900'
+                              : 'bg-white text-gray-800 border-gray-200 hover:border-gray-400'
+                          }`}
+                        >
+                          <span
+                            className="w-3 h-3 rounded-full border border-gray-300 shrink-0"
+                            style={{ backgroundColor: opt.colorHex || '#111827' }}
+                          />
+                          <span>{lang === 'bn' ? opt.colorNameBn || opt.colorName : opt.colorName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Multi-Color & Multi-Size Selection Rows */}
               <div className="space-y-3">
-                <div className="flex items-center justify-between">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="text-sm font-bold text-gray-900">{t(lang, 'selectColorsSizes')}</h2>
                   <button
                     type="button"
-                    onClick={() => addAnotherSizeForColor(images[activeImageIdx] || images[0])}
-                    className="text-xs font-semibold text-[#C81E1E] hover:underline whitespace-nowrap"
+                    onClick={addAnotherRow}
+                    className="px-2.5 py-1 rounded-lg border border-gray-300 text-xs font-semibold text-gray-800 hover:bg-gray-50 whitespace-nowrap"
                   >
-                    {t(lang, 'addAnotherSize')}
+                    + {lang === 'bn' ? 'আরও একটি আইটেম/কালার যোগ' : 'Add Another Item'}
                   </button>
                 </div>
 
-                <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
-                  {variantRows.map((row) => {
-                    const imgObj = images.find((i) => i.colorName === row.colorName) || images[0];
-                    return (
-                      <div
-                        key={row.rowId}
-                        className="p-3 rounded-xl border border-gray-200 bg-white flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                      >
+                <div className="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+                  {variantRows.map((row) => (
+                    <div
+                      key={row.rowId}
+                      className="p-3 rounded-xl border border-gray-200 bg-white space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
                           <SafeImage
                             src={row.image}
                             alt={row.colorName}
-                            className="w-12 h-12 rounded-lg object-cover border border-gray-200 shrink-0"
+                            className="w-11 h-11 rounded-lg object-cover border border-gray-200 shrink-0"
                           />
                           <div className="min-w-0">
-                            <p className="text-xs font-semibold text-gray-900 truncate">
-                              {lang === 'bn' ? row.colorNameBn : row.colorName}
+                            <p className="text-xs font-semibold text-gray-900 truncate flex items-center gap-1.5">
+                              <span
+                                className="w-3 h-3 rounded-full border border-gray-300 shrink-0"
+                                style={{ backgroundColor: row.colorHex || '#111827' }}
+                              />
+                              <span className="truncate">{lang === 'bn' ? row.colorNameBn : row.colorName}</span>
                             </p>
                             <button
                               type="button"
-                              onClick={() => addAnotherSizeForColor(imgObj)}
+                              onClick={() => addAnotherSizeForRow(row)}
                               className="text-[11px] text-gray-500 hover:text-gray-900 underline mt-0.5"
                             >
                               {t(lang, 'addAnotherSize')}
@@ -550,60 +658,86 @@ export const ProductDetailView: React.FC<ProductDetailViewProps> = ({
                           </div>
                         </div>
 
-                        <div className="flex flex-wrap items-center gap-2.5">
-                          {/* Separate Size per row */}
-                          <div className="flex items-center gap-1">
-                            {availableSizes.map((sz) => (
-                              <button
-                                key={sz}
-                                type="button"
-                                onClick={() => updateRowSize(row.rowId, sz)}
-                                className={`min-w-[34px] h-8 px-2 text-xs font-semibold rounded-md border transition-colors ${
-                                  row.size === sz
-                                    ? 'bg-gray-900 text-white border-gray-900'
-                                    : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
-                                }`}
-                              >
-                                {sz}
-                              </button>
-                            ))}
-                          </div>
+                        {variantRows.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => removeRow(row.rowId)}
+                            className="p-1.5 text-gray-400 hover:text-red-600 transition-colors shrink-0"
+                            aria-label={t(lang, 'remove')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        )}
+                      </div>
 
-                          {/* Separate Qty stepper per row */}
-                          <div className="flex items-center border border-gray-200 rounded-lg bg-gray-50">
+                      {colorOptions.length > 1 && (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-gray-500">
+                            {lang === 'bn' ? 'কালার:' : 'Color:'}
+                          </span>
+                          {colorOptions.map((opt, oIdx) => (
                             <button
+                              key={`${opt.colorName}_${oIdx}`}
                               type="button"
-                              onClick={() => updateRowQty(row.rowId, -1)}
-                              className="p-1.5 text-gray-700 hover:bg-gray-200 rounded-l-lg"
-                              aria-label="Decrease quantity"
+                              onClick={() => updateRowColor(row.rowId, opt)}
+                              className={`px-2 py-0.5 rounded-md border text-[11px] font-semibold inline-flex items-center gap-1 transition-colors ${
+                                row.colorName === opt.colorName
+                                  ? 'bg-gray-900 text-white border-gray-900'
+                                  : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
+                              }`}
                             >
-                              <Minus className="w-3.5 h-3.5" />
+                              <span
+                                className="w-2 h-2 rounded-full border border-gray-300 shrink-0"
+                                style={{ backgroundColor: opt.colorHex || '#111827' }}
+                              />
+                              <span>{lang === 'bn' ? opt.colorNameBn || opt.colorName : opt.colorName}</span>
                             </button>
-                            <span className="px-2.5 text-xs font-bold font-mono-num">{row.qty}</span>
-                            <button
-                              type="button"
-                              onClick={() => updateRowQty(row.rowId, 1)}
-                              className="p-1.5 text-gray-700 hover:bg-gray-200 rounded-r-lg"
-                              aria-label="Increase quantity"
-                            >
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
+                          ))}
+                        </div>
+                      )}
 
-                          {variantRows.length > 1 && (
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        {/* Separate Size per row */}
+                        <div className="flex flex-wrap items-center gap-1">
+                          {availableSizes.map((sz) => (
                             <button
+                              key={sz}
                               type="button"
-                              onClick={() => removeRow(row.rowId)}
-                              className="p-1.5 text-gray-400 hover:text-red-600 transition-colors"
-                              aria-label={t(lang, 'remove')}
+                              onClick={() => updateRowSize(row.rowId, sz)}
+                              className={`min-w-[34px] h-8 px-2 text-xs font-semibold rounded-md border transition-colors ${
+                                row.size === sz
+                                  ? 'bg-gray-900 text-white border-gray-900'
+                                  : 'bg-white text-gray-700 border-gray-200 hover:border-gray-400'
+                              }`}
                             >
-                              <Trash2 className="w-4 h-4" />
+                              {sz}
                             </button>
-                          )}
+                          ))}
+                        </div>
+
+                        {/* Separate Qty stepper per row */}
+                        <div className="flex items-center border border-gray-200 rounded-lg bg-gray-50">
+                          <button
+                            type="button"
+                            onClick={() => updateRowQty(row.rowId, -1)}
+                            className="p-1.5 text-gray-700 hover:bg-gray-200 rounded-l-lg"
+                            aria-label="Decrease quantity"
+                          >
+                            <Minus className="w-3.5 h-3.5" />
+                          </button>
+                          <span className="px-2.5 text-xs font-bold font-mono-num">{row.qty}</span>
+                          <button
+                            type="button"
+                            onClick={() => updateRowQty(row.rowId, 1)}
+                            className="p-1.5 text-gray-700 hover:bg-gray-200 rounded-r-lg"
+                            aria-label="Increase quantity"
+                          >
+                            <Plus className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       </div>
-                    );
-                  })}
+                    </div>
+                  ))}
                 </div>
 
                 {/* Live Summary Bar */}

@@ -166,9 +166,9 @@ export default function App() {
     }
   }, [snapshot.config.brandName, snapshot.config.faviconUrl, lang]);
 
-  // Hash routes (#track, #track/ID, #admin)
+  // Hash & query routes (#track, #track/ID, #admin, ?product=ID)
   useEffect(() => {
-    const applyHash = () => {
+    const syncFromUrl = () => {
       const h = window.location.hash;
       if (h === '#admin') {
         setAdminOpen(true);
@@ -177,11 +177,23 @@ export default function App() {
         if (parts[1]) setTrackInitialId(parts[1]);
         setTrackOpen(true);
       }
+      const sp = new URLSearchParams(window.location.search);
+      const pid = sp.get('product');
+      if (pid) {
+        const found = snapshot.products.find((x) => x.id === pid || x.slug === pid);
+        if (found) setSelectedProduct(found);
+      } else {
+        setSelectedProduct(null);
+      }
     };
-    applyHash();
-    window.addEventListener('hashchange', applyHash);
-    return () => window.removeEventListener('hashchange', applyHash);
-  }, []);
+    syncFromUrl();
+    window.addEventListener('hashchange', syncFromUrl);
+    window.addEventListener('popstate', syncFromUrl);
+    return () => {
+      window.removeEventListener('hashchange', syncFromUrl);
+      window.removeEventListener('popstate', syncFromUrl);
+    };
+  }, [snapshot.products]);
 
   // Auth listener & user profile / admin check
   const loadAddresses = useCallback(async (uid: string) => {
@@ -312,6 +324,21 @@ export default function App() {
   const openProduct = (p: Product) => {
     setSelectedProduct(p);
     setRecentIds((prev) => [p.id, ...prev.filter((id) => id !== p.id)].slice(0, 8));
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.set('product', p.id);
+      window.history.pushState({ productId: p.id }, '', u.pathname + u.search + u.hash);
+    } catch {}
+    window.scrollTo(0, 0);
+  };
+
+  const closeProduct = () => {
+    setSelectedProduct(null);
+    try {
+      const u = new URL(window.location.href);
+      u.searchParams.delete('product');
+      window.history.pushState({ productId: null }, '', u.pathname + u.search + u.hash);
+    } catch {}
   };
 
   const toggleWishlist = async (productId: string) => {
@@ -648,6 +675,8 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#FAFAFA] text-[#111827]">
+      {!selectedProduct && (
+        <>
       {/* Mega Announcement Bar (Non-sticky to respect 15% mobile sticky cap) */}
       {config.announcementActive && (
         <div
@@ -1448,6 +1477,9 @@ export default function App() {
         </div>
       )}
 
+        </>
+      )}
+
       {/* Modals & Drawers */}
       {selectedProduct && (
         <ProductDetailView
@@ -1457,7 +1489,7 @@ export default function App() {
           reviews={snapshot.reviews}
           isWishlisted={wishlistIds.includes(selectedProduct.id)}
           onToggleWishlist={(id) => void toggleWishlist(id)}
-          onClose={() => setSelectedProduct(null)}
+          onClose={closeProduct}
           onAddMultipleToCart={addMultipleToCart}
           onSubmitReview={handleSubmitReview}
           onSignIn={handleGoogleSignIn}
