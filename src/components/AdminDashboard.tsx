@@ -790,34 +790,56 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
   };
 
   const handleSendToSteadfast = async (order: Order) => {
+    const workerBase = (snapshot.config.shipping.workerUrl || '').trim().replace(/\/+$/, '');
     const activeToken = serverToken || (await exchangeGoogleServerToken());
-    if (!activeToken) {
-      notify('Please unlock server session (passcode or Google Admin) first.');
+    if (!activeToken && !(isGoogleAdmin && workerBase)) {
+      notify('Please unlock server session or configure a Cloudflare Worker URL.');
       return;
     }
     setSteadfastBusyId(order.orderId);
     try {
-      const res = await fetch('/api/admin/steadfast/create-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${activeToken}`,
-        },
-        body: JSON.stringify({
-          invoice: order.orderId,
-          recipient_name: order.customerName,
-          recipient_phone: order.phone,
-          recipient_address: `${order.address}, ${order.district}`,
-          cod_amount: order.paymentMethod === 'cod' ? order.total : 0,
-          note: order.note || 'CR7 STAR SPORTS',
-          workerUrl: snapshot.config.shipping.workerUrl || undefined,
-        }),
-      });
-      const data = (await res.json()) as {
+      const payload = {
+        invoice: order.orderId,
+        recipient_name: order.customerName,
+        recipient_phone: order.phone,
+        recipient_address: `${order.address}, ${order.district}`,
+        cod_amount: order.paymentMethod === 'cod' ? order.total : 0,
+        note: order.note || 'CR7 STAR SPORTS',
+      };
+
+      let data: {
         consignment?: { consignment_id?: string | number; tracking_code?: string; status?: string };
         error?: string;
-      };
-      if (!res.ok || !data.consignment) {
+      } = {};
+      let ok = false;
+
+      if (activeToken) {
+        const res = await fetch('/api/admin/steadfast/create-order', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${activeToken}`,
+          },
+          body: JSON.stringify({ ...payload, workerUrl: workerBase || undefined }),
+        });
+        const ct = res.headers.get('content-type') || '';
+        if (ct.includes('application/json')) {
+          data = (await res.json()) as typeof data;
+          ok = res.ok;
+        }
+      }
+
+      if (!ok && workerBase) {
+        const wRes = await fetch(`${workerBase}/create_order`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        data = (await wRes.json()) as typeof data;
+        ok = wRes.ok;
+      }
+
+      if (!ok || !data.consignment) {
         notify(data.error || 'Steadfast booking failed.');
         return;
       }
@@ -861,12 +883,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({
     if (!order.trackingCode) return;
     setSteadfastBusyId(order.orderId);
     try {
-      const workerParam = snapshot.config.shipping.workerUrl
-        ? `?workerUrl=${encodeURIComponent(snapshot.config.shipping.workerUrl)}`
-        : '';
+      const workerBase = (snapshot.config.shipping.workerUrl || '').trim().replace(/\/+$/, '');
+      const workerParam = workerBase ? `?workerUrl=${encodeURIComponent(workerBase)}` : '';
+      let data: { delivery_status?: string; error?: string } = {};
+      let ok = false;
+
       const res = await fetch(`/api/steadfast/status/${encodeURIComponent(order.trackingCode)}${workerParam}`);
-      const data = (await res.json()) as { delivery_status?: string; error?: string };
-      if (!res.ok || !data.delivery_status) {
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        data = (await res.json()) as typeof data;
+        ok = res.ok;
+      }
+
+      if (!ok && workerBase) {
+        const wRes = await fetch(`${workerBase}/status_by_trackingcode/${encodeURIComponent(order.trackingCode)}`);
+        data = (await wRes.json()) as typeof data;
+        ok = wRes.ok;
+      }
+
+      if (!ok || !data.delivery_status) {
         notify(data.error || 'Could not fetch Steadfast status.');
         return;
       }

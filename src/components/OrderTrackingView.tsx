@@ -74,12 +74,25 @@ export const OrderTrackingView: React.FC<OrderTrackingViewProps> = ({
     if (!record?.trackingCode) return;
     setCheckingCourier(true);
     try {
-      const workerParam = config.shipping.workerUrl
-        ? `?workerUrl=${encodeURIComponent(config.shipping.workerUrl)}`
-        : '';
+      const workerBase = (config.shipping.workerUrl || '').trim().replace(/\/+$/, '');
+      const workerParam = workerBase ? `?workerUrl=${encodeURIComponent(workerBase)}` : '';
+      let json: { delivery_status?: string; error?: string } = {};
+      let ok = false;
+
       const res = await fetch(`/api/steadfast/status/${encodeURIComponent(record.trackingCode)}${workerParam}`);
-      const json = (await res.json()) as { delivery_status?: string; error?: string };
-      if (res.ok && json.delivery_status) {
+      const ct = res.headers.get('content-type') || '';
+      if (ct.includes('application/json')) {
+        json = (await res.json()) as typeof json;
+        ok = res.ok;
+      }
+
+      if (!ok && workerBase) {
+        const wRes = await fetch(`${workerBase}/status_by_trackingcode/${encodeURIComponent(record.trackingCode)}`);
+        json = (await wRes.json()) as typeof json;
+        ok = wRes.ok;
+      }
+
+      if (ok && json.delivery_status) {
         setLiveSteadfast(json.delivery_status);
       } else {
         setLiveSteadfast(json.error || 'Unavailable');
