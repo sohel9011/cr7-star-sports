@@ -15,7 +15,7 @@
     />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" id="site-favicon" type="image/png" href="https://imgur.com/bpE9uJe.png" />
+    <link rel="icon" id="site-favicon" type="image/png" href="./assets/cr7-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -2053,7 +2053,7 @@
             ☰
           </button>
           <a href="#top" id="header-brand-link" class="brand-link">
-            <img id="header-logo" class="brand-logo" src="https://imgur.com/bpE9uJe.png" alt="CR7 STAR SPORTS" />
+            <img id="header-logo" class="brand-logo" src="./assets/cr7-logo.png" alt="CR7 STAR SPORTS" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='./assets/cr7-logo.png';" />
             <div>
               <span id="header-brand-name" class="brand-title">CR7 STAR SPORTS</span>
               <span class="brand-sub" data-i18n="tagline">বাংলাদেশের প্রিমিয়াম স্পোর্টসওয়্যার</span>
@@ -2132,15 +2132,18 @@
         // 1. FIREBASE CONFIG & CONSTANTS
         // =========================================================================
         const FIREBASE_CONFIG = {
-          projectId: 'turing-reducer-k5v9p',
-          appId: '1:692434569438:web:de1c00aac8047e81c01a4f',
-          apiKey: 'AIzaSyDP2f62qisSy19OwzqKVsdDsDnhFcqvnSY',
-          authDomain: 'turing-reducer-k5v9p.firebaseapp.com',
-          firestoreDatabaseId: 'ai-studio-5f3f1376-e0ea-45bd-904d-1421a12c34fa',
-          storageBucket: 'turing-reducer-k5v9p.firebasestorage.app',
-          messagingSenderId: '692434569438',
+          projectId: 'gen-lang-client-0529394373',
+          appId: '1:931926308811:web:291e4dc0d63864cbece84e',
+          apiKey: 'AIzaSyAHYy44kSelXHBy4G6Y0gme2cdHnxK_2sk',
+          authDomain: 'gen-lang-client-0529394373.firebaseapp.com',
+          firestoreDatabaseId: 'ai-studio-cr7starsports-b71a5960-e572-4ed9-8a96-861eb2212f35',
+          storageBucket: 'gen-lang-client-0529394373.firebasestorage.app',
+          messagingSenderId: '931926308811',
         };
-        const BOOTSTRAPPED_ADMIN_EMAIL = 'sohel901190@gmail.com';
+        const BOOTSTRAPPED_ADMIN_EMAILS = ['sohel901170@gmail.com', 'sohel901190@gmail.com'];
+        function isBootstrappedAdminEmail(email) {
+          return Boolean(email && BOOTSTRAPPED_ADMIN_EMAILS.includes(String(email).trim().toLowerCase()));
+        }
         const CACHE_KEY = 'cr7_star_sports_catalog_v1';
         const CART_KEY = 'cr7_cart_v1';
         const RECENT_KEY = 'cr7_recent_v1';
@@ -2222,8 +2225,8 @@
 
         const DEFAULT_STORE_CONFIG = {
           brandName: 'CR7 STAR SPORTS',
-          logoUrl: 'https://imgur.com/bpE9uJe.png',
-          faviconUrl: 'https://imgur.com/bpE9uJe.png',
+          logoUrl: '/assets/cr7-logo.png',
+          faviconUrl: '/assets/cr7-logo.png',
           primaryColor: '#111827',
           accentColor: '#C81E1E',
           announcementEn: 'Free delivery across Bangladesh on orders above ৳2,500 · Steadfast Express 48h Dispatch',
@@ -2623,6 +2626,12 @@
           adminToken: '',
           fbServerStatus: null,
           fb: null, // Holds Firebase SDK handles when online
+          authReady: false,
+          cloudCatalogInitialized: false,
+          publicUnsubs: [],
+          adminUnsubs: [],
+          adminEmailsList: [],
+          isSeedingCloud: false,
         };
 
         function escHtml(str) {
@@ -2764,15 +2773,37 @@
 
         function resolveImgSrc(src) {
           if (!src) return '';
-          if (src.startsWith('/src/assets/') || src.startsWith('/assets/')) {
-            try {
-              if (window.location.protocol === 'file:') return src.slice(1);
-              return new URL(src.slice(1), document.baseURI).href;
-            } catch {
-              return src.slice(1);
+          let clean = String(src).trim();
+          if (/^(javascript|vbscript):/i.test(clean)) return '';
+          if (/^https?:\/\/(i\.)?imgur\.com\/bpE9uJe(\.(png|jpg|jpeg|webp))?$/i.test(clean)) {
+            clean = '/assets/cr7-logo.png';
+          } else {
+            const imgurPage = clean.match(/^https?:\/\/imgur\.com\/([a-zA-Z0-9]+)(?:\.(png|jpg|jpeg|webp|gif))?\/?$/i);
+            if (imgurPage) {
+              clean = `https://i.imgur.com/${imgurPage[1]}.${imgurPage[2] || 'png'}`;
+            }
+            const gdrive = clean.match(/^https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/i);
+            if (gdrive) {
+              clean = `https://drive.google.com/thumbnail?id=${gdrive[1]}&sz=w1000`;
             }
           }
-          return src;
+          if (clean.startsWith('/src/assets/') || clean.startsWith('/assets/')) {
+            try {
+              if (window.location.protocol === 'file:') return clean.slice(1);
+              return new URL(clean.slice(1), document.baseURI).href;
+            } catch {
+              return clean.slice(1);
+            }
+          }
+          if (clean.startsWith('./assets/') || clean.startsWith('./src/assets/')) {
+            try {
+              if (window.location.protocol === 'file:') return clean.slice(2);
+              return new URL(clean.slice(2), document.baseURI).href;
+            } catch {
+              return clean;
+            }
+          }
+          return clean;
         }
 
         function renderImgTag(src, alt, className) {
@@ -2805,8 +2836,547 @@
         }
 
         // =========================================================================
-        // 3. FIREBASE MODULAR SDK INITIALIZER (HTTP/HTTPS SAFE)
+        // 3. FIREBASE MODULAR SDK INITIALIZER & REAL-TIME MULTI-DEVICE SYNC
         // =========================================================================
+        const OperationType = {
+          CREATE: 'create',
+          UPDATE: 'update',
+          DELETE: 'delete',
+          LIST: 'list',
+          GET: 'get',
+          WRITE: 'write',
+        };
+
+        function handleFirestoreError(error, operationType, path) {
+          const authUser = state.fb?.auth?.currentUser || null;
+          const errInfo = {
+            error: error instanceof Error ? error.message : String(error),
+            authInfo: {
+              userId: authUser?.uid || null,
+              email: authUser?.email || null,
+              emailVerified: authUser?.emailVerified ?? null,
+              isAnonymous: authUser?.isAnonymous ?? null,
+              tenantId: authUser?.tenantId || null,
+              providerInfo: Array.isArray(authUser?.providerData)
+                ? authUser.providerData.map((p) => ({ providerId: p.providerId, email: p.email }))
+                : [],
+            },
+            operationType,
+            path,
+          };
+          console.error('Firestore Error: ', JSON.stringify(errInfo));
+          throw new Error(JSON.stringify(errInfo));
+        }
+
+        async function testFirestoreConnection() {
+          if (!state.fb) return false;
+          try {
+            const { fsMod, db } = state.fb;
+            await fsMod.getDocFromServer(fsMod.doc(db, 'test', 'connection'));
+            return true;
+          } catch (error) {
+            if (error instanceof Error && error.message.includes('the client is offline')) {
+              console.error('Please check your Firebase configuration.');
+            }
+            return false;
+          }
+        }
+
+        async function checkUserIsAdmin(u) {
+          if (!u || !u.emailVerified) return false;
+          if (isBootstrappedAdminEmail(u.email)) return true;
+          if (!state.fb) return false;
+          const { fsMod, db } = state.fb;
+          const emailLower = (u.email || '').trim().toLowerCase();
+          try {
+            const [uidSnap, emailSnap] = await Promise.allSettled([
+              fsMod.getDoc(fsMod.doc(db, 'admins', u.uid)),
+              emailLower ? fsMod.getDoc(fsMod.doc(db, 'admin_emails', emailLower)) : Promise.resolve(null),
+            ]);
+            if (uidSnap.status === 'fulfilled' && uidSnap.value.exists()) return true;
+            if (emailSnap.status === 'fulfilled' && emailSnap.value && emailSnap.value.exists()) return true;
+          } catch {}
+          return false;
+        }
+
+        async function exchangeGoogleAdminToken(u) {
+          if (!u || window.location.protocol === 'file:') return;
+          try {
+            const idToken = await u.getIdToken();
+            const sr = await fetch('/api/admin/google-session', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ idToken }),
+            });
+            if (sr.ok) {
+              const sd = await sr.json();
+              if (sd?.token) state.adminToken = sd.token;
+            }
+          } catch {}
+        }
+
+        function sanitizeStoreConfigForFirestore(rawCfg, fsMod) {
+          const base = Object.assign({}, DEFAULT_STORE_CONFIG, rawCfg || {});
+          return {
+            brandName: String(base.brandName || 'CR7 STAR SPORTS').slice(0, 100),
+            logoUrl: String(base.logoUrl || '/assets/cr7-logo.png').slice(0, 120000),
+            faviconUrl: String(base.faviconUrl || base.logoUrl || '/assets/cr7-logo.png').slice(0, 120000),
+            primaryColor: String(base.primaryColor || '#111827').slice(0, 32),
+            accentColor: String(base.accentColor || '#C81E1E').slice(0, 32),
+            announcementEn: String(base.announcementEn || '').slice(0, 260),
+            announcementBn: String(base.announcementBn || '').slice(0, 300),
+            announcementActive: base.announcementActive !== false,
+            defaultLanguage: base.defaultLanguage === 'en' ? 'en' : 'bn',
+            minOrderAmount: Math.max(0, Number(base.minOrderAmount) || 0),
+            catalogVersion: Math.max(0, Number(base.catalogVersion) || Date.now()),
+            sections: base.sections && typeof base.sections === 'object' ? base.sections : DEFAULT_STORE_CONFIG.sections,
+            shipping: base.shipping && typeof base.shipping === 'object' ? base.shipping : DEFAULT_STORE_CONFIG.shipping,
+            payments: base.payments && typeof base.payments === 'object' ? base.payments : DEFAULT_STORE_CONFIG.payments,
+            social: base.social && typeof base.social === 'object' ? base.social : DEFAULT_STORE_CONFIG.social,
+            facebookAutoPost: base.facebookAutoPost && typeof base.facebookAutoPost === 'object' ? base.facebookAutoPost : DEFAULT_STORE_CONFIG.facebookAutoPost,
+            updatedAt: fsMod.serverTimestamp(),
+          };
+        }
+
+        function sanitizeProductForFirestore(p, createdAtVal, fsMod) {
+          const pid = sanitizeId(p.id || 'prod_' + Date.now());
+          const cleanImgs = (Array.isArray(p.images) ? p.images : []).slice(0, 15).map((im) => ({
+            url: String(im?.url || ''),
+            colorName: String(im?.colorName || 'Standard').slice(0, 80),
+            colorNameBn: String(im?.colorNameBn || im?.colorName || 'Standard').slice(0, 80),
+            colorHex: String(im?.colorHex || '#111827').slice(0, 32),
+          }));
+          return {
+            id: pid,
+            slug: String(p.slug || pid).slice(0, 140),
+            nameEn: String(p.nameEn || p.nameBn || 'Product').slice(0, 160),
+            nameBn: String(p.nameBn || p.nameEn || 'পণ্য').slice(0, 200),
+            descEn: String(p.descEn || '').slice(0, 4000),
+            descBn: String(p.descBn || '').slice(0, 4000),
+            categoryId: sanitizeId(p.categoryId || 'cat_mens'),
+            categoryNameEn: String(p.categoryNameEn || 'General').slice(0, 100),
+            categoryNameBn: String(p.categoryNameBn || 'সাধারণ').slice(0, 120),
+            sku: String(p.sku || '').slice(0, 64),
+            regularPrice: Math.max(0, Number(p.regularPrice) || 0),
+            salePrice: Math.max(0, Number(p.salePrice) || 0),
+            wholesalePrice: Math.max(0, Number(p.wholesalePrice) || 0),
+            minWholesaleQty: Math.max(0, Number(p.minWholesaleQty) || 5),
+            discountPercent: Math.max(0, Number(p.discountPercent) || 0),
+            stock: Math.max(0, Number(p.stock) || 0),
+            lowStockThreshold: Math.max(0, Number(p.lowStockThreshold) || 5),
+            sizes: (Array.isArray(p.sizes) ? p.sizes : []).map((s) => String(s)).filter(Boolean).slice(0, 20),
+            colors: (Array.isArray(p.colors) ? p.colors : []).map((c) => String(c)).filter(Boolean).slice(0, 20),
+            images: cleanImgs,
+            youtubeUrl: String(p.youtubeUrl || '').slice(0, 300),
+            sections: (Array.isArray(p.sections) ? p.sections : []).map((s) => String(s)).filter(Boolean).slice(0, 15),
+            active: p.active !== false,
+            rating: Math.max(0, Number(p.rating) || 4.9),
+            reviewCount: Math.max(0, Number(p.reviewCount) || 1),
+            createdAt: createdAtVal || fsMod.serverTimestamp(),
+            updatedAt: fsMod.serverTimestamp(),
+          };
+        }
+
+        async function saveProductToFirestore(p) {
+          if (!state.fb || !state.isGoogleAdmin) return false;
+          const { fsMod, db } = state.fb;
+          const pid = sanitizeId(p.id);
+          const pathStr = `products/${pid}`;
+          const prodRef = fsMod.doc(db, 'products', pid);
+          try {
+            const snap = await fsMod.getDoc(prodRef);
+            const createdAtVal = snap.exists() && snap.data().createdAt ? snap.data().createdAt : fsMod.serverTimestamp();
+            const payload = sanitizeProductForFirestore(p, createdAtVal, fsMod);
+            const approxBytes = JSON.stringify(payload).length;
+            if (approxBytes > 950000) {
+              showToast(state.lang === 'bn' ? 'ছবির আকার অনেক বড় হয়ে গেছে—দয়া করে কম ছবি বা ছোট ছবি ব্যবহার করুন।' : 'Product payload exceeds 1MB Firestore limit. Reduce image count.');
+              return false;
+            }
+            await fsMod.setDoc(prodRef, payload);
+            return true;
+          } catch (err) {
+            try { handleFirestoreError(err, OperationType.WRITE, pathStr); } catch {}
+            showToast(state.lang === 'bn' ? 'ক্লাউডে পণ্য সেভ হয়নি—Google অ্যাডমিন সাইন-ইন যাচাই করুন।' : 'Failed to save product to cloud. Check Google Admin Sign-In.');
+            return false;
+          }
+        }
+
+        function sanitizeCategoryForFirestore(c, idx, fsMod) {
+          const cid = sanitizeId(c.id || 'cat_' + Date.now());
+          return {
+            id: cid,
+            nameEn: String(c.nameEn || 'Category').slice(0, 100),
+            nameBn: String(c.nameBn || c.nameEn || 'ক্যাটাগরি').slice(0, 120),
+            slug: String(c.slug || cid).slice(0, 128),
+            image: String(c.image || '').slice(0, 1000),
+            order: Math.max(0, Number(c.order ?? idx + 1) || 0),
+            active: c.active !== false,
+            updatedAt: fsMod.serverTimestamp(),
+          };
+        }
+
+        function sanitizeBannerForFirestore(b, idx, fsMod) {
+          const bid = sanitizeId(b.id || 'ban_' + Date.now());
+          return {
+            id: bid,
+            titleEn: String(b.titleEn || 'Collection').slice(0, 140),
+            titleBn: String(b.titleBn || b.titleEn || 'কালেকশন').slice(0, 180),
+            subtitleEn: String(b.subtitleEn || '').slice(0, 240),
+            subtitleBn: String(b.subtitleBn || '').slice(0, 280),
+            ctaEn: String(b.ctaEn || 'Shop Now').slice(0, 60),
+            ctaBn: String(b.ctaBn || 'শপ করুন').slice(0, 80),
+            targetCategory: String(b.targetCategory || 'all').slice(0, 128),
+            image: String(b.image || '/src/assets/images/hero_flagship_sportswear_1796458588908.jpg').slice(0, 1000),
+            order: Math.max(0, Number(b.order ?? idx + 1) || 0),
+            active: b.active !== false,
+            updatedAt: fsMod.serverTimestamp(),
+          };
+        }
+
+        function sanitizeSocialPostForFirestore(s, fsMod) {
+          const sid = sanitizeId(s.id || 'soc_' + Date.now());
+          const plat = ['instagram', 'facebook', 'tiktok', 'youtube'].includes(s.platform) ? s.platform : 'instagram';
+          return {
+            id: sid,
+            platform: plat,
+            captionEn: String(s.captionEn || '').slice(0, 400),
+            captionBn: String(s.captionBn || '').slice(0, 400),
+            image: String(s.image || '/src/assets/images/hero_flagship_sportswear_1796458588908.jpg').slice(0, 1000),
+            url: String(s.url || 'https://instagram.com').slice(0, 500),
+            active: s.active !== false,
+            updatedAt: fsMod.serverTimestamp(),
+          };
+        }
+
+        function normalizeCouponRecord(raw, idFallback) {
+          const code = sanitizeId(String(raw?.code || idFallback || '').toUpperCase()).slice(0, 40);
+          const rawType = String(raw?.type || raw?.discountType || 'percentage').toLowerCase();
+          const type = rawType === 'percent' ? 'percentage' : (['percentage', 'fixed', 'free_delivery'].includes(rawType) ? rawType : 'fixed');
+          const minAmt = Math.max(0, Number(raw?.minOrderAmount ?? raw?.minOrder ?? 0) || 0);
+          return {
+            id: code || sanitizeId(idFallback || 'cpn_' + Date.now()),
+            code,
+            type,
+            discountType: type === 'percentage' ? 'percent' : type,
+            value: Math.max(0, Number(raw?.value) || 0),
+            minOrderAmount: minAmt,
+            minOrder: minAmt,
+            active: raw?.active !== false,
+            expiresAt: String(raw?.expiresAt || ''),
+          };
+        }
+
+        function sanitizeCouponForFirestore(cpn, fsMod) {
+          const norm = normalizeCouponRecord(cpn, cpn.code);
+          const out = {
+            code: norm.code,
+            type: norm.type,
+            value: norm.value,
+            minOrderAmount: norm.minOrderAmount,
+            active: norm.active,
+            updatedAt: fsMod.serverTimestamp(),
+          };
+          if (norm.expiresAt) out.expiresAt = String(norm.expiresAt).slice(0, 40);
+          return out;
+        }
+
+        async function seedAllCatalogToFirestore(snapToSeed, couponsToSeed, opts = {}) {
+          if (!state.fb || !state.isGoogleAdmin || state.isSeedingCloud) return false;
+          state.isSeedingCloud = true;
+          try {
+            const { fsMod, db } = state.fb;
+            const src = snapToSeed || state.snapshot || getDefaultSnapshot();
+            const batch = fsMod.writeBatch(db);
+            batch.set(fsMod.doc(db, 'store_config', 'public'), sanitizeStoreConfigForFirestore(src.config, fsMod));
+            (src.categories || []).slice(0, 40).forEach((c, idx) => {
+              const docObj = sanitizeCategoryForFirestore(c, idx, fsMod);
+              batch.set(fsMod.doc(db, 'categories', docObj.id), docObj);
+            });
+            (src.banners || []).slice(0, 20).forEach((b, idx) => {
+              const docObj = sanitizeBannerForFirestore(b, idx, fsMod);
+              batch.set(fsMod.doc(db, 'banners', docObj.id), docObj);
+            });
+            (src.socialPosts || []).slice(0, 24).forEach((s) => {
+              const docObj = sanitizeSocialPostForFirestore(s, fsMod);
+              batch.set(fsMod.doc(db, 'social_posts', docObj.id), docObj);
+            });
+            (couponsToSeed || state.adminCoupons || DEFAULT_COUPONS).slice(0, 30).forEach((cp) => {
+              const docObj = sanitizeCouponForFirestore(cp, fsMod);
+              if (docObj.code) batch.set(fsMod.doc(db, 'coupons', docObj.code), docObj);
+            });
+            await batch.commit();
+
+            for (const p of (src.products || [])) {
+              await saveProductToFirestore(p);
+            }
+
+            if (opts.includeReviews !== false) {
+              for (const r of (src.reviews || []).slice(0, 20)) {
+                const rid = sanitizeId(r.id || 'rev_' + Date.now());
+                const revRef = fsMod.doc(db, 'reviews', rid);
+                const exRev = await fsMod.getDoc(revRef);
+                await fsMod.setDoc(revRef, {
+                  id: rid,
+                  productId: sanitizeId(r.productId || 'general'),
+                  productName: String(r.productName || '').slice(0, 160),
+                  userId: sanitizeId(r.userId || 'guest'),
+                  authorName: String(r.authorName || 'Customer').slice(0, 100),
+                  rating: Math.max(1, Math.min(5, Number(r.rating) || 5)),
+                  comment: String(r.comment || 'Great product').slice(0, 1000),
+                  approved: r.approved !== false,
+                  createdAt: exRev.exists() && exRev.data().createdAt ? exRev.data().createdAt : fsMod.serverTimestamp(),
+                  updatedAt: fsMod.serverTimestamp(),
+                });
+              }
+            }
+
+            state.cloudCatalogInitialized = true;
+            return true;
+          } catch (err) {
+            try { handleFirestoreError(err, OperationType.WRITE, 'seed_catalog'); } catch {}
+            return false;
+          } finally {
+            state.isSeedingCloud = false;
+          }
+        }
+
+        function stopPublicRealtimeSync() {
+          (state.publicUnsubs || []).forEach((u) => { try { u(); } catch {} });
+          state.publicUnsubs = [];
+        }
+
+        function startPublicRealtimeSync() {
+          if (!state.fb) return;
+          stopPublicRealtimeSync();
+          const { fsMod, db } = state.fb;
+          const isAdminOpen = () => !document.getElementById('admin-dashboard-modal')?.classList.contains('hidden');
+
+          const uCfg = fsMod.onSnapshot(
+            fsMod.doc(db, 'store_config', 'public'),
+            (snap) => {
+              if (snap.exists()) {
+                state.cloudCatalogInitialized = true;
+                const data = snap.data();
+                state.snapshot.config = Object.assign({}, DEFAULT_STORE_CONFIG, data, {
+                  updatedAt: normalizeQuestionTimestamp(data.updatedAt),
+                });
+                state.snapshot.version = Number(data.catalogVersion || Date.now());
+                state.snapshot.updatedAt = normalizeQuestionTimestamp(data.updatedAt);
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+              } else {
+                state.cloudCatalogInitialized = false;
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.GET, 'store_config/public'); } catch {}
+            }
+          );
+
+          const uProd = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'products'), fsMod.limit(150)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                const list = snap.docs.map((d) => {
+                  const data = d.data();
+                  return Object.assign({}, data, {
+                    id: d.id,
+                    createdAt: normalizeQuestionTimestamp(data.createdAt),
+                    updatedAt: normalizeQuestionTimestamp(data.updatedAt),
+                  });
+                });
+                list.sort((a, b) => (b.updatedAt || b.createdAt || '').localeCompare(a.updatedAt || a.createdAt || ''));
+                state.snapshot.products = list;
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+                if (isAdminOpen() && (state.adminTab === 'overview' || (state.adminTab === 'products' && !state.editingProductId && !state.productFormDraft))) {
+                  renderAdminDashboard();
+                }
+                const urlPid = getProductIdFromUrl();
+                if (urlPid && !state.activePdp) {
+                  openPdpModal(urlPid, { skipHistory: true, isInitialRestore: true });
+                }
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'products'); } catch {}
+            }
+          );
+
+          const uCat = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'categories'), fsMod.orderBy('order', 'asc'), fsMod.limit(50)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                state.snapshot.categories = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'categories'); } catch {}
+            }
+          );
+
+          const uBan = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'banners'), fsMod.orderBy('order', 'asc'), fsMod.limit(20)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                state.snapshot.banners = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'banners'); } catch {}
+            }
+          );
+
+          const uRev = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'reviews'), fsMod.where('approved', '==', true), fsMod.limit(50)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                state.snapshot.reviews = snap.docs.map((d) => {
+                  const data = d.data();
+                  return Object.assign({}, data, { id: d.id, createdAt: normalizeQuestionTimestamp(data.createdAt) });
+                });
+                if (state.activePdp) {
+                  state.pdpAllReviews = state.snapshot.reviews.filter((r) => r.productId === state.activePdp.id);
+                }
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'reviews'); } catch {}
+            }
+          );
+
+          const uSoc = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'social_posts'), fsMod.limit(24)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                state.snapshot.socialPosts = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+                saveJson(CACHE_KEY, state.snapshot);
+                renderAll();
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'social_posts'); } catch {}
+            }
+          );
+
+          const uQa = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(100)),
+            (snap) => {
+              const fbQs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              state.adminQuestions = mergeQuestionsLists(fbQs, state.adminQuestions);
+              saveJson(LOCAL_QUESTIONS_KEY, state.adminQuestions);
+              if (state.activePdp) {
+                state.pdpQuestions = state.adminQuestions.filter((q) => q.productId === state.activePdp.id);
+                renderPdpModal();
+              }
+              if (isAdminOpen() && (state.adminTab === 'overview' || state.adminTab === 'questions')) {
+                const activeEl = document.activeElement;
+                if (!activeEl || !String(activeEl.id || '').startsWith('qa-ans-')) {
+                  renderAdminDashboard();
+                }
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'product_questions'); } catch {}
+            }
+          );
+
+          state.publicUnsubs = [uCfg, uProd, uCat, uBan, uRev, uSoc, uQa];
+        }
+
+        function stopAdminRealtimeSync() {
+          (state.adminUnsubs || []).forEach((u) => { try { u(); } catch {} });
+          state.adminUnsubs = [];
+        }
+
+        function startAdminRealtimeSync() {
+          if (!state.fb || !state.authReady || !state.isGoogleAdmin) return;
+          stopAdminRealtimeSync();
+          const { fsMod, db } = state.fb;
+          const isAdminOpen = () => !document.getElementById('admin-dashboard-modal')?.classList.contains('hidden');
+          let initialOrdersLoaded = false;
+
+          const uOrd = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'orders'), fsMod.orderBy('createdAt', 'desc'), fsMod.limit(150)),
+            (snap) => {
+              const fbOrders = snap.docs.map((d) => normalizeOrderRecord(Object.assign({ id: d.id }, d.data()))).filter(Boolean);
+              if (initialOrdersLoaded && snap.docChanges().some((ch) => ch.type === 'added')) {
+                showToast(state.lang === 'bn' ? '🔔 নতুন অর্ডার এসেছে!' : '🔔 New customer order arrived!');
+              }
+              initialOrdersLoaded = true;
+              state.adminOrders = mergeOrdersLists(fbOrders, state.adminOrders);
+              saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
+              if (isAdminOpen() && (state.adminTab === 'overview' || state.adminTab === 'orders' || state.adminTab === 'customers')) {
+                const activeEl = document.activeElement;
+                if (!activeEl || activeEl.id !== 'adm-order-search') {
+                  renderAdminDashboard();
+                }
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'orders'); } catch {}
+            }
+          );
+
+          const uCpn = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'coupons'), fsMod.limit(50)),
+            (snap) => {
+              if (!snap.empty || state.cloudCatalogInitialized) {
+                state.adminCoupons = snap.docs.map((d) => normalizeCouponRecord(d.data(), d.id));
+                saveJson(LOCAL_COUPONS_KEY, state.adminCoupons);
+                if (isAdminOpen() && state.adminTab === 'coupons') renderAdminDashboard();
+              }
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'coupons'); } catch {}
+            }
+          );
+
+          const uRevAll = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'reviews'), fsMod.limit(100)),
+            (snap) => {
+              state.adminReviews = snap.docs.map((d) => {
+                const data = d.data();
+                return Object.assign({}, data, { id: d.id, createdAt: normalizeQuestionTimestamp(data.createdAt) });
+              });
+              if (isAdminOpen() && state.adminTab === 'reviews') renderAdminDashboard();
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'reviews'); } catch {}
+            }
+          );
+
+          const uSub = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'newsletter'), fsMod.limit(200)),
+            (snap) => {
+              state.adminSubscribers = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (isAdminOpen() && state.adminTab === 'newsletter') renderAdminDashboard();
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'newsletter'); } catch {}
+            }
+          );
+
+          const uAdmEmails = fsMod.onSnapshot(
+            fsMod.query(fsMod.collection(db, 'admin_emails'), fsMod.limit(50)),
+            (snap) => {
+              state.adminEmailsList = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (isAdminOpen() && state.adminTab === 'security') renderAdminDashboard();
+            },
+            (err) => {
+              try { handleFirestoreError(err, OperationType.LIST, 'admin_emails'); } catch {}
+            }
+          );
+
+          state.adminUnsubs = [uOrd, uCpn, uRevAll, uSub, uAdmEmails];
+        }
+
         async function initFirebase() {
           if (window.location.protocol === 'file:') return;
           try {
@@ -2822,37 +3392,64 @@
             googleProvider.setCustomParameters({ prompt: 'select_account' });
             state.fb = { appMod, authMod, fsMod, app, auth, db, googleProvider };
 
+            await testFirestoreConnection();
+            startPublicRealtimeSync();
+
             authMod.onAuthStateChanged(auth, async (u) => {
               state.user = u || null;
-              state.isGoogleAdmin = Boolean(u && u.email && u.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase());
+              state.authReady = true;
+              const isAdminUser = u ? await checkUserIsAdmin(u) : false;
+              state.isGoogleAdmin = Boolean(isAdminUser);
+
               if (u) {
+                if (state.isGoogleAdmin) {
+                  await exchangeGoogleAdminToken(u);
+                  startAdminRealtimeSync();
+                  try {
+                    const cfgSnap = await fsMod.getDoc(fsMod.doc(db, 'store_config', 'public'));
+                    if (!cfgSnap.exists()) {
+                      await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons);
+                    }
+                  } catch {}
+                } else {
+                  stopAdminRealtimeSync();
+                }
+
                 try {
                   const userRef = fsMod.doc(db, 'users', u.uid);
                   const snap = await fsMod.getDoc(userRef);
                   if (!snap.exists()) {
                     await fsMod.setDoc(userRef, {
                       uid: u.uid,
-                      name: u.displayName || 'Customer',
-                      email: u.email || '',
-                      role: state.isGoogleAdmin ? 'admin' : 'customer',
-                      addresses: [],
+                      displayName: (u.displayName || 'Customer').slice(0, 120),
+                      email: (u.email || '').slice(0, 160),
+                      photoURL: (u.photoURL || '').slice(0, 500),
+                      wishlist: (state.wishlist || []).slice(0, 50),
+                      orderCount: 0,
                       createdAt: fsMod.serverTimestamp(),
                       updatedAt: fsMod.serverTimestamp(),
                     });
                   } else {
                     const data = snap.data();
-                    state.savedAddresses = Array.isArray(data.addresses) ? data.addresses : [];
+                    if (Array.isArray(data.wishlist)) {
+                      state.wishlist = data.wishlist;
+                      saveJson(WISHLIST_KEY, state.wishlist);
+                    }
                   }
+                  const addrSnap = await fsMod.getDocs(fsMod.query(fsMod.collection(db, 'users', u.uid, 'addresses'), fsMod.limit(20)));
+                  state.savedAddresses = addrSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
                 } catch {
-                  // ignore profile read errors
+                  // non-blocking profile sync
                 }
               } else {
+                stopAdminRealtimeSync();
                 state.savedAddresses = [];
               }
               renderHeader();
+              if (!document.getElementById('admin-dashboard-modal')?.classList.contains('hidden')) {
+                renderAdminDashboard();
+              }
             });
-
-            checkFirestoreCatalogVersion();
           } catch {
             // Works smoothly offline or if CDN blocked using embedded + localStorage catalog
           }
@@ -2861,13 +3458,14 @@
         async function loadStaticCatalogLayer() {
           if (window.location.protocol === 'file:') return;
           try {
-            let res = await fetch('./catalog.json', { cache: 'no-cache' });
+            let res = await fetch('/api/catalog', { cache: 'no-store' });
+            if (!res.ok) res = await fetch('./catalog.json', { cache: 'no-cache' });
             if (!res.ok) res = await fetch('./public/catalog.json', { cache: 'no-cache' });
-            if (res.ok) {
+            if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
               const json = await res.json();
               if (json && Array.isArray(json.products) && json.products.length > 0 && json.config) {
                 const ver = Number(json.version || json.config.catalogVersion || 1);
-                if (ver >= (state.snapshot.version || 1)) {
+                if (ver > Number(state.snapshot.version || 1) || (!state.cloudCatalogInitialized && ver >= (state.snapshot.version || 1))) {
                   state.snapshot = {
                     version: ver,
                     updatedAt: json.updatedAt || new Date().toISOString(),
@@ -2892,46 +3490,6 @@
           }
         }
 
-        async function checkFirestoreCatalogVersion() {
-          if (!state.fb) return;
-          const { fsMod, db } = state.fb;
-          try {
-            const cfgSnap = await fsMod.getDoc(fsMod.doc(db, 'store_config', 'public'));
-            if (!cfgSnap.exists()) return;
-            const remoteCfg = cfgSnap.data();
-            const remoteVer = Number(remoteCfg.catalogVersion || 1);
-            if (remoteVer <= (state.snapshot.version || 1)) return;
-
-            const [catSnap, banSnap, prodSnap, revSnap, socSnap] = await Promise.all([
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'categories'), fsMod.orderBy('order', 'asc'))),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'banners'), fsMod.orderBy('order', 'asc'))),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'products'), fsMod.where('active', '==', true), fsMod.limit(120))),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'reviews'), fsMod.where('approved', '==', true), fsMod.limit(40))),
-              fsMod.getDocs(fsMod.collection(db, 'social_posts')),
-            ]);
-
-            const nextSnap = {
-              version: remoteVer,
-              updatedAt: new Date().toISOString(),
-              config: Object.assign({}, DEFAULT_STORE_CONFIG, remoteCfg),
-              categories: catSnap.empty ? state.snapshot.categories : catSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())),
-              banners: banSnap.empty ? state.snapshot.banners : banSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())),
-              products: prodSnap.empty ? state.snapshot.products : prodSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())),
-              reviews: revSnap.empty ? state.snapshot.reviews : revSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())),
-              socialPosts: socSnap.empty ? state.snapshot.socialPosts : socSnap.docs.map((d) => Object.assign({ id: d.id }, d.data())),
-            };
-            state.snapshot = nextSnap;
-            saveJson(CACHE_KEY, nextSnap);
-            renderAll();
-            const urlPid = getProductIdFromUrl();
-            if (urlPid && !state.activePdp) {
-              openPdpModal(urlPid, { skipHistory: true, isInitialRestore: true });
-            }
-          } catch {
-            // keep cached snapshot
-          }
-        }
-
         // =========================================================================
         // 4. HEADER, NAVIGATION, SEARCH & THEME
         // =========================================================================
@@ -2940,7 +3498,7 @@
           document.documentElement.style.setProperty('--primary', cfg.primaryColor || '#111827');
           document.documentElement.style.setProperty('--accent', cfg.accentColor || '#C81E1E');
           const fav = document.getElementById('site-favicon');
-          if (fav && cfg.faviconUrl) fav.href = cfg.faviconUrl;
+          if (fav) fav.href = resolveImgSrc(cfg.faviconUrl || cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png');
           document.title = `${cfg.brandName || 'CR7 STAR SPORTS'} — আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার`;
         }
 
@@ -2959,7 +3517,15 @@
 
           // Logo & Brand
           const logoEl = document.getElementById('header-logo');
-          if (logoEl) logoEl.src = resolveImgSrc(cfg.logoUrl) || 'https://imgur.com/bpE9uJe.png';
+          if (logoEl) {
+            const fallbackLogo = resolveImgSrc('/assets/cr7-logo.png');
+            logoEl.setAttribute('referrerpolicy', 'no-referrer');
+            logoEl.onerror = () => {
+              logoEl.onerror = null;
+              logoEl.src = fallbackLogo;
+            };
+            logoEl.src = resolveImgSrc(cfg.logoUrl) || fallbackLogo;
+          }
           const brandEl = document.getElementById('header-brand-name');
           if (brandEl) brandEl.textContent = cfg.brandName || 'CR7 STAR SPORTS';
 
@@ -3529,16 +4095,19 @@
           document.getElementById('newsletter-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
             const email = document.getElementById('newsletter-email').value.trim();
-            if (!email) return;
+            if (!email || email.length < 4) return;
+            const subId = sanitizeId(email.toLowerCase());
             if (state.fb) {
               try {
                 const { fsMod, db } = state.fb;
-                await fsMod.setDoc(fsMod.doc(db, 'newsletter_subscribers', sanitizeId(email)), {
-                  email,
+                await fsMod.setDoc(fsMod.doc(db, 'newsletter', subId), {
+                  id: subId,
+                  email: email.slice(0, 160),
+                  language: state.lang === 'en' ? 'en' : 'bn',
                   createdAt: fsMod.serverTimestamp(),
                 });
-              } catch {
-                // fallback silently
+              } catch (err) {
+                try { handleFirestoreError(err, OperationType.WRITE, `newsletter/${subId}`); } catch {}
               }
             }
             showToast(state.lang === 'bn' ? 'সাবস্ক্রিপশন সফল হয়েছে! ধন্যবাদ।' : 'Subscribed successfully!');
@@ -3578,7 +4147,7 @@
               <div class="footer-grid">
                 <div>
                   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || 'https://imgur.com/bpE9uJe.png')}" alt="${escHtml(cfg.brandName)}" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
+                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='${escHtml(resolveImgSrc('/assets/cr7-logo.png'))}';" style="width:44px;height:44px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
                     <div>
                       <div style="font-weight:800;font-size:16px;color:#fff;">${escHtml(cfg.brandName)}</div>
                       <div style="font-size:11px;color:#9ca3af;">${isBn ? 'আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার' : 'Modern Fashion & Sportswear'}</div>
@@ -4326,23 +4895,42 @@
 
         async function submitReviewRecord({ productId, productName, authorName, rating, comment }) {
           const isBn = state.lang === 'bn';
+          const cleanName = String(authorName || '').trim().slice(0, 100);
+          const cleanComment = String(comment || '').trim().slice(0, 1000);
+          if (cleanName.length < 1 || cleanComment.length < 2) {
+            showToast(isBn ? 'অনুগ্রহ করে নাম ও অন্তত ২ অক্ষরের রিভিউ লিখুন।' : 'Please enter your name and review comment.');
+            return;
+          }
+          const revId = 'rev_' + Date.now();
+          const uid = state.user ? sanitizeId(state.user.uid) : 'guest';
           const rev = {
-            id: 'rev_' + Date.now(),
-            productId,
-            productName,
-            userId: state.user ? state.user.uid : 'guest',
-            authorName,
-            rating,
-            comment,
+            id: revId,
+            productId: sanitizeId(productId),
+            productName: String(productName || '').slice(0, 160),
+            userId: uid,
+            authorName: cleanName,
+            rating: Math.max(1, Math.min(5, Number(rating) || 5)),
+            comment: cleanComment,
             approved: Boolean(state.isGoogleAdmin),
             createdAt: new Date().toISOString(),
           };
           if (state.fb) {
             try {
               const { fsMod, db } = state.fb;
-              await fsMod.setDoc(fsMod.doc(db, 'reviews', rev.id), Object.assign({}, rev, { createdAt: fsMod.serverTimestamp() }));
-            } catch {
-              // ignore offline
+              await fsMod.setDoc(fsMod.doc(db, 'reviews', rev.id), {
+                id: rev.id,
+                productId: rev.productId,
+                productName: rev.productName,
+                userId: rev.userId,
+                authorName: rev.authorName,
+                rating: rev.rating,
+                comment: rev.comment,
+                approved: Boolean(state.isGoogleAdmin),
+                createdAt: fsMod.serverTimestamp(),
+                updatedAt: fsMod.serverTimestamp(),
+              });
+            } catch (err) {
+              try { handleFirestoreError(err, OperationType.WRITE, `reviews/${rev.id}`); } catch {}
             }
           }
           state.snapshot.reviews.unshift(Object.assign({}, rev, { approved: true }));
@@ -4504,8 +5092,10 @@
 
         function computeCouponDiscount(coupon, subtotal) {
           if (!coupon || coupon.active === false) return 0;
-          if (subtotal < Number(coupon.minOrder || 0)) return 0;
-          if (coupon.discountType === 'percent') {
+          const minOrder = Number(coupon.minOrderAmount ?? coupon.minOrder ?? 0) || 0;
+          if (subtotal < minOrder) return 0;
+          const cType = String(coupon.type || coupon.discountType || 'fixed').toLowerCase();
+          if (cType === 'percent' || cType === 'percentage') {
             return Math.round((subtotal * Number(coupon.value || 0)) / 100);
           }
           return Math.min(subtotal, Number(coupon.value || 0));
@@ -4685,28 +5275,29 @@
           });
 
           document.getElementById('chk-apply-coupon').onclick = async () => {
-            const code = document.getElementById('chk-coupon-input').value.trim().toUpperCase();
+            const code = sanitizeId(document.getElementById('chk-coupon-input').value.trim().toUpperCase());
             if (!code) {
               state.appliedCoupon = null;
               refreshTotals();
               return;
             }
-            let found = state.adminCoupons.find((c) => c.code.toUpperCase() === code && c.active !== false);
+            let found = state.adminCoupons.find((c) => String(c.code || '').toUpperCase() === code && c.active !== false);
             if (!found && state.fb) {
               try {
                 const { fsMod, db } = state.fb;
-                const snap = await fsMod.getDocs(fsMod.query(fsMod.collection(db, 'coupons'), fsMod.where('code', '==', code)));
-                if (!snap.empty) found = Object.assign({ id: snap.docs[0].id }, snap.docs[0].data());
-              } catch {
-                // fallback local
+                const snap = await fsMod.getDoc(fsMod.doc(db, 'coupons', code));
+                if (snap.exists()) found = normalizeCouponRecord(snap.data(), snap.id);
+              } catch (err) {
+                try { handleFirestoreError(err, OperationType.GET, `coupons/${code}`); } catch {}
               }
             }
             if (!found || found.active === false) {
               showToast(isBn ? 'সঠিক কুপন কোড নয়!' : 'Invalid coupon code');
               return;
             }
-            if (subtotal < Number(found.minOrder || 0)) {
-              showToast(isBn ? `এই কুপনের জন্য সর্বনিম্ন অর্ডার ${formatBDT(found.minOrder)}` : `Minimum order ${formatBDT(found.minOrder)} required`);
+            const minReq = Number(found.minOrderAmount ?? found.minOrder ?? 0) || 0;
+            if (subtotal < minReq) {
+              showToast(isBn ? `এই কুপনের জন্য সর্বনিম্ন অর্ডার ${formatBDT(minReq)}` : `Minimum order ${formatBDT(minReq)} required`);
               return;
             }
             state.appliedCoupon = found;
@@ -4823,29 +5414,36 @@
                 const { fsMod, db } = state.fb;
                 const batch = fsMod.writeBatch(db);
                 const ts = fsMod.serverTimestamp();
+                const cleanDistrict = String(district || 'Dhaka').trim().slice(0, 80);
+                const cleanAddress = String(address || 'Address N/A').trim();
+                const fullAddr = (thana ? `${cleanAddress}, ${thana}` : cleanAddress).slice(0, 500);
+                const safeAddr = fullAddr.length >= 2 ? fullAddr : `${cleanDistrict}, Bangladesh`;
                 const fsOrderPayload = {
                   orderId,
                   userId: orderObj.userId,
                   isGuest: orderObj.isGuest,
-                  customerName: name,
-                  phone,
-                  email: orderObj.customerEmail,
-                  district,
-                  address: thana ? `${address}, ${thana}` : address,
-                  note,
-                  items: orderObj.items,
+                  customerName: String(name || 'Customer').trim().slice(0, 120) || 'Customer',
+                  phone: String(phone).trim().slice(0, 32),
+                  email: String(orderObj.customerEmail || '').slice(0, 160),
+                  district: cleanDistrict.length >= 2 ? cleanDistrict : 'Dhaka',
+                  thana: String(thana || '').slice(0, 80),
+                  address: safeAddr,
+                  note: String(note || '').slice(0, 400),
+                  items: orderObj.items.slice(0, 50),
                   subtotal,
                   deliveryCharge,
                   discount: discountAmount,
-                  couponCode: orderObj.couponCode,
+                  couponCode: String(orderObj.couponCode || '').slice(0, 40),
                   total: grandTotal,
                   paymentMethod,
-                  trxId,
+                  paymentAccountNumber: String(orderObj.paymentAccountNumber || '').slice(0, 120),
+                  paymentAccountType: String(orderObj.paymentAccountType || '').slice(0, 80),
+                  trxId: String(trxId || '').slice(0, 100),
                   paymentVerified: false,
                   status: 'pending',
                   consignmentId: '',
                   trackingCode: '',
-                  courierStatus: orderObj.courierStatus,
+                  courierStatus: String(orderObj.courierStatus || 'not_dispatched').slice(0, 80),
                   createdAt: ts,
                   updatedAt: ts,
                 };
@@ -4853,10 +5451,10 @@
                   orderId,
                   status: 'pending',
                   courierName: 'Steadfast Courier',
-                  trackingCode: orderObj.trackingCode || '',
-                  consignmentId: orderObj.consignmentId || '',
-                  courierStatus: orderObj.courierStatus,
-                  district,
+                  trackingCode: String(orderObj.trackingCode || '').slice(0, 80),
+                  consignmentId: String(orderObj.consignmentId || '').slice(0, 80),
+                  courierStatus: String(orderObj.courierStatus || 'not_dispatched').slice(0, 80),
+                  district: fsOrderPayload.district,
                   total: grandTotal,
                   itemCount: orderObj.items.reduce((s, it) => s + (Number(it.qty) || 1), 0),
                   createdAt: ts,
@@ -4865,8 +5463,8 @@
                 batch.set(fsMod.doc(db, 'orders', orderId), fsOrderPayload);
                 batch.set(fsMod.doc(db, 'order_tracking', orderId), fsTrackPayload);
                 await batch.commit();
-              } catch {
-                // saved locally and on server
+              } catch (err) {
+                try { handleFirestoreError(err, OperationType.WRITE, `orders/${orderId}`); } catch {}
               }
             }
 
@@ -5109,8 +5707,8 @@
           if (state.user && state.fb) {
             try {
               const { fsMod, db } = state.fb;
-              const oSnap = await fsMod.getDocs(fsMod.query(fsMod.collection(db, 'customer_orders'), fsMod.where('userId', '==', state.user.uid)));
-              state.userOrders = oSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              const oSnap = await fsMod.getDocs(fsMod.query(fsMod.collection(db, 'orders'), fsMod.where('userId', '==', state.user.uid), fsMod.limit(30)));
+              state.userOrders = oSnap.docs.map((d) => normalizeOrderRecord(Object.assign({ id: d.id }, d.data()))).filter(Boolean);
             } catch {
               state.userOrders = state.adminOrders.filter((o) => o.userId === state.user.uid);
             }
@@ -5137,7 +5735,10 @@
                           <strong style="font-size:16px;">${escHtml(state.user.displayName || 'Customer')}</strong>
                           <div style="font-size:12px;color:var(--muted);">${escHtml(state.user.email || '')}</div>
                         </div>
-                        <button type="button" id="acc-signout" class="btn-outline">${isBn ? 'লগআউট' : 'Sign Out'}</button>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                          ${state.isGoogleAdmin ? `<button type="button" id="acc-open-admin" class="btn-primary" style="font-size:12px;">⚡ ${isBn ? 'অ্যাডমিন প্যানেল' : 'Admin Panel'}</button>` : ''}
+                          <button type="button" id="acc-signout" class="btn-outline">${isBn ? 'লগআউট' : 'Sign Out'}</button>
+                        </div>
                       </div>
                       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;">
                         <div class="admin-card">
@@ -5145,7 +5746,7 @@
                           ${state.savedAddresses
                             .map(
                               (a, idx) => `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;margin-bottom:8px;display:flex;justify-content:space-between;">
-                                <div><strong>${escHtml(a.name)}</strong> (${escHtml(a.thana ? a.thana + ', ' : '')}${escHtml(a.district)})<div>${escHtml(a.address)} · ${escHtml(a.phone)}</div></div>
+                                <div><strong>${escHtml(a.recipientName || a.name)}</strong> (${escHtml(a.thana ? a.thana + ', ' : '')}${escHtml(a.district)})<div>${escHtml(a.address)} · ${escHtml(a.phone)}</div></div>
                                 <button type="button" data-del-addr="${idx}" style="color:var(--danger);">🗑️</button>
                               </div>`
                             )
@@ -5174,7 +5775,7 @@
                                         <span class="pill-status" style="background:#f3f4f6;">${escHtml(o.status)}</span>
                                       </div>
                                       <div style="margin-top:4px;">${isBn ? 'মোট:' : 'Total:'} <strong>${formatBDT(o.totalAmount)}</strong></div>
-                                      ${o.status === 'pending' ? `<button type="button" data-cancel-order="${escHtml(o.id)}" class="btn-outline" style="margin-top:6px;padding:4px 8px;font-size:11px;color:var(--danger);">${isBn ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}</button>` : ''}
+                                      ${o.status === 'pending' ? `<button type="button" data-cancel-order="${escHtml(o.orderId || o.id)}" class="btn-outline" style="margin-top:6px;padding:4px 8px;font-size:11px;color:var(--danger);">${isBn ? 'অর্ডার বাতিল করুন' : 'Cancel Order'}</button>` : ''}
                                     </div>`
                                   )
                                   .join('')
@@ -5201,39 +5802,63 @@
               showToast(err?.message || 'Google Sign-In failed');
             }
           });
+          document.getElementById('acc-open-admin')?.addEventListener('click', () => {
+            modal.classList.add('hidden');
+            openAdminDashboard();
+          });
           document.getElementById('acc-signout')?.addEventListener('click', async () => {
             if (state.fb) await state.fb.authMod.signOut(state.fb.auth);
             state.user = null;
+            state.isGoogleAdmin = false;
             openAccountModal();
           });
           document.getElementById('acc-add-addr-form')?.addEventListener('submit', async (e) => {
             e.preventDefault();
-            state.savedAddresses.push({
-              name: document.getElementById('addr-name').value.trim(),
-              phone: document.getElementById('addr-phone').value.trim(),
-              district: document.getElementById('addr-dist').value,
-              thana: document.getElementById('addr-thana')?.value.trim() || '',
-              address: document.getElementById('addr-text').value.trim(),
-            });
+            const addrId = 'addr_' + Date.now();
+            const recipientName = document.getElementById('addr-name').value.trim();
+            const phone = document.getElementById('addr-phone').value.trim();
+            const district = document.getElementById('addr-dist').value;
+            const thana = document.getElementById('addr-thana')?.value.trim() || '';
+            const address = document.getElementById('addr-text').value.trim();
+            const newAddr = {
+              id: addrId,
+              label: thana || district,
+              recipientName,
+              name: recipientName,
+              phone,
+              district,
+              thana,
+              address,
+              isDefault: state.savedAddresses.length === 0,
+            };
+            state.savedAddresses.push(newAddr);
             if (state.fb && state.user) {
               try {
-                await state.fb.fsMod.setDoc(
-                  state.fb.fsMod.doc(state.fb.db, 'users', state.user.uid),
-                  { addresses: state.savedAddresses, updatedAt: state.fb.fsMod.serverTimestamp() },
-                  { merge: true }
-                );
-              } catch {
-                // ignore
+                const { fsMod, db } = state.fb;
+                await fsMod.setDoc(fsMod.doc(db, 'users', state.user.uid, 'addresses', addrId), {
+                  id: addrId,
+                  label: String(newAddr.label || 'Home').slice(0, 60),
+                  recipientName: recipientName.slice(0, 120),
+                  phone: phone.slice(0, 32),
+                  district: district.slice(0, 80),
+                  address: (thana ? `${address}, ${thana}` : address).slice(0, 500),
+                  isDefault: Boolean(newAddr.isDefault),
+                  updatedAt: fsMod.serverTimestamp(),
+                });
+              } catch (err) {
+                try { handleFirestoreError(err, OperationType.WRITE, `users/${state.user.uid}/addresses/${addrId}`); } catch {}
               }
             }
             openAccountModal();
           });
           document.querySelectorAll('[data-del-addr]').forEach((btn) => {
             btn.addEventListener('click', async () => {
-              state.savedAddresses.splice(Number(btn.getAttribute('data-del-addr')), 1);
-              if (state.fb && state.user) {
+              const idx = Number(btn.getAttribute('data-del-addr'));
+              const removed = state.savedAddresses[idx];
+              state.savedAddresses.splice(idx, 1);
+              if (state.fb && state.user && removed?.id) {
                 try {
-                  await state.fb.fsMod.setDoc(state.fb.fsMod.doc(state.fb.db, 'users', state.user.uid), { addresses: state.savedAddresses }, { merge: true });
+                  await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'users', state.user.uid, 'addresses', removed.id));
                 } catch {}
               }
               openAccountModal();
@@ -5244,9 +5869,15 @@
               const oid = btn.getAttribute('data-cancel-order');
               if (state.fb) {
                 try {
-                  await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'customer_orders', oid), { status: 'cancelled' });
-                  await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'orders', oid), { status: 'cancelled' });
-                } catch {}
+                  const { fsMod, db } = state.fb;
+                  const batch = fsMod.writeBatch(db);
+                  const ts = fsMod.serverTimestamp();
+                  batch.update(fsMod.doc(db, 'orders', oid), { status: 'cancelled', updatedAt: ts });
+                  batch.update(fsMod.doc(db, 'order_tracking', oid), { status: 'cancelled', updatedAt: ts });
+                  await batch.commit();
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.UPDATE, `orders/${oid}`); } catch {}
+                }
               }
               openAccountModal();
             });
@@ -5256,13 +5887,28 @@
         // =========================================================================
         // 10. ADMIN LOGIN & FULL 18-TAB PRODUCTION ADMIN DASHBOARD
         // =========================================================================
-        function openAdminLoginModal() {
+        async function openAdminLoginModal() {
           const isBn = state.lang === 'bn';
           if (state.adminAuthed || state.isGoogleAdmin) {
             openAdminDashboard();
             return;
           }
           const modal = document.getElementById('admin-login-modal');
+          let authStatus = { mode: 'offline', needsFirstRunSetup: false };
+          if (window.location.protocol !== 'file:') {
+            try {
+              const stRes = await fetch('/api/admin/auth-status', { cache: 'no-store' });
+              if (stRes.ok && (stRes.headers.get('content-type') || '').includes('application/json')) {
+                authStatus = await stRes.json();
+              }
+            } catch {
+              // offline / static host fallback
+            }
+          }
+
+          const isUnclaimed = authStatus.mode === 'unclaimed';
+          const isOffline = authStatus.mode === 'offline';
+
           modal.innerHTML = `
             <div class="modal-card modal-card-sm">
               <div class="modal-header">
@@ -5270,14 +5916,40 @@
                 <button type="button" class="icon-btn" id="adm-login-close">✕</button>
               </div>
               <div class="modal-body">
+                ${
+                  isUnclaimed
+                    ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;color:#1e3a8a;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5;margin-bottom:14px;">
+                        <strong>🔑 ${isBn ? 'প্রথমবার অ্যাডমিন পাসওয়ার্ড সেট করুন' : 'First-Run Setup: Create Admin Password'}</strong><br/>
+                        ${isBn ? 'এখন যে পাসওয়ার্ডটি সেট করবেন, সেটি দিয়ে পরবর্তীতে যেকোনো সময় অ্যাডমিন প্যানেলে লগইন করতে পারবেন (কমপক্ষে ৬ অক্ষর)।' : 'Choose an admin password (min 6 characters) to unlock the dashboard with password login.'}
+                      </div>`
+                    : ''
+                }
                 <form id="adm-passcode-form">
                   <div class="field-group">
-                    <label class="field-label">${isBn ? 'অ্যাডমিন পাসকোড দিন' : 'Enter Admin Passcode'}</label>
-                    <input type="password" id="adm-pass-input" class="input-control font-mono" required placeholder="••••••••••" />
+                    <label class="field-label">${
+                      isUnclaimed
+                        ? (isBn ? 'নতুন অ্যাডমিন পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)' : 'Create Admin Password (min 6 chars)')
+                        : (isBn ? 'অ্যাডমিন পাসওয়ার্ড দিন' : 'Enter Admin Password')
+                    }</label>
+                    <div style="position:relative;display:flex;align-items:center;">
+                      <input type="password" id="adm-pass-input" class="input-control font-mono" style="padding-right:42px;" minlength="${isUnclaimed ? '6' : '1'}" required autocomplete="${isUnclaimed ? 'new-password' : 'current-password'}" placeholder="••••••••••" />
+                      <button type="button" id="adm-toggle-pass-vis" style="position:absolute;right:10px;font-size:14px;color:var(--muted);" title="${isBn ? 'পাসওয়ার্ড দেখুন' : 'Show Password'}">👁️</button>
+                    </div>
                   </div>
-                  <button type="submit" class="btn-primary" style="width:100%;padding:11px;">${isBn ? 'লগইন করুন' : 'Unlock Dashboard'}</button>
+                  ${
+                    isUnclaimed
+                      ? `<div class="field-group">
+                          <label class="field-label">${isBn ? 'পাসওয়ার্ড নিশ্চিত করুন' : 'Confirm Password'}</label>
+                          <input type="password" id="adm-pass-confirm" class="input-control font-mono" minlength="6" required autocomplete="new-password" placeholder="••••••••••" />
+                        </div>`
+                      : ''
+                  }
+                  <div id="adm-login-err" style="display:none;color:var(--danger);font-size:12px;font-weight:600;margin-bottom:10px;"></div>
+                  <button type="submit" id="adm-pass-submit" class="btn-primary" style="width:100%;padding:11px;">
+                    ${isUnclaimed ? (isBn ? 'পাসওয়ার্ড সেভ ও লগইন করুন' : 'Save Password & Unlock') : (isBn ? 'পাসওয়ার্ড দিয়ে লগইন করুন' : 'Login with Password')}
+                  </button>
                 </form>
-                <div style="text-align:center;margin:14px 0;font-size:12px;color:var(--muted);">OR</div>
+                <div style="text-align:center;margin:14px 0;font-size:12px;color:var(--muted);">${isBn ? 'অথবা' : 'OR'}</div>
                 <button type="button" id="adm-google-btn" class="btn-outline" style="width:100%;padding:11px;">
                   🌐 ${isBn ? 'অ্যাডমিন Google দিয়ে লগইন' : 'Admin Google Sign-In'}
                 </button>
@@ -5290,79 +5962,113 @@
             modal.classList.add('hidden');
             document.body.classList.remove('admin-page-open');
           };
+          document.getElementById('adm-toggle-pass-vis').onclick = () => {
+            const inp = document.getElementById('adm-pass-input');
+            const conf = document.getElementById('adm-pass-confirm');
+            const nextType = inp.type === 'password' ? 'text' : 'password';
+            inp.type = nextType;
+            if (conf) conf.type = nextType;
+          };
           document.getElementById('adm-passcode-form').onsubmit = async (e) => {
             e.preventDefault();
+            const errBox = document.getElementById('adm-login-err');
+            const submitBtn = document.getElementById('adm-pass-submit');
+            errBox.style.display = 'none';
             const pass = document.getElementById('adm-pass-input').value.trim();
-            const localSaved = localStorage.getItem(LOCAL_PASSCODE_KEY) || 'cr7admin2026';
-            let serverOk = false;
+
+            if (isUnclaimed) {
+              const conf = document.getElementById('adm-pass-confirm')?.value.trim() || '';
+              if (pass.length < 6) {
+                errBox.textContent = isBn ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.';
+                errBox.style.display = 'block';
+                return;
+              }
+              if (pass !== conf) {
+                errBox.textContent = isBn ? 'দুইবারের পাসওয়ার্ড মেলেনি!' : 'Passwords do not match!';
+                errBox.style.display = 'block';
+                return;
+              }
+            }
+
+            if (isOffline) {
+              const localSaved = localStorage.getItem(LOCAL_PASSCODE_KEY);
+              if (!localSaved && pass.length >= 6) {
+                localStorage.setItem(LOCAL_PASSCODE_KEY, pass);
+                state.adminAuthed = true;
+                modal.classList.add('hidden');
+                openAdminDashboard();
+                return;
+              }
+              if (pass === (localSaved || 'cr7admin2026')) {
+                state.adminAuthed = true;
+                modal.classList.add('hidden');
+                openAdminDashboard();
+                return;
+              }
+              errBox.textContent = isBn ? 'ভুল পাসওয়ার্ড!' : 'Invalid password!';
+              errBox.style.display = 'block';
+              return;
+            }
+
+            submitBtn.disabled = true;
             try {
-              const r = await fetch('/api/admin/login-passcode', {
+              const endpoint = isUnclaimed ? '/api/admin/claim-passcode' : '/api/admin/login-passcode';
+              const r = await fetch(endpoint, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ passcode: pass }),
               });
-              if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
-                const d = await r.json();
-                if (d?.ok) {
-                  serverOk = true;
-                  if (d.token) state.adminToken = d.token;
-                }
-              }
-            } catch {
-              // static host fallback
-            }
-            if (serverOk || pass === localSaved) {
-              if (!state.adminToken && pass.length >= 6) {
-                try {
-                  const cr = await fetch('/api/admin/claim-passcode', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ passcode: pass }),
-                  });
-                  if (cr.ok) {
-                    const cd = await cr.json();
-                    if (cd?.token) state.adminToken = cd.token;
-                  }
-                } catch {}
-              }
-              state.adminAuthed = true;
-              modal.classList.add('hidden');
-              openAdminDashboard();
-            } else {
-              showToast(isBn ? 'ভুল পাসকোড!' : 'Invalid passcode!');
-            }
-          };
-          document.getElementById('adm-google-btn').onclick = async () => {
-            if (!state.fb) {
-              showToast(isBn ? 'অনলাইন হোস্টিংয়ে Google লগইন কাজ করে।' : 'Requires HTTP/HTTPS hosting.');
-              return;
-            }
-            try {
-              const cred = await state.fb.authMod.signInWithPopup(state.fb.auth, state.fb.googleProvider);
-              if (cred.user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
-                try {
-                  const idToken = await cred.user.getIdToken();
-                  const sr = await fetch('/api/admin/google-session', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ idToken }),
-                  });
-                  if (sr.ok) {
-                    const sd = await sr.json();
-                    if (sd?.token) state.adminToken = sd.token;
-                  }
-                } catch {}
+              const d = await r.json().catch(() => ({}));
+              if (r.ok && d?.ok && d?.token) {
+                state.adminToken = d.token;
                 state.adminAuthed = true;
-                state.isGoogleAdmin = true;
                 modal.classList.add('hidden');
                 openAdminDashboard();
               } else {
-                showToast(isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়।' : 'Not an authorized admin email.');
+                errBox.textContent = d?.error || (isBn ? 'ভুল পাসওয়ার্ড!' : 'Invalid password!');
+                errBox.style.display = 'block';
+                showToast(isBn ? 'ভুল পাসওয়ার্ড!' : 'Invalid password!');
+              }
+            } catch {
+              errBox.textContent = isBn ? 'সার্ভারের সাথে সংযোগ পাওয়া যায়নি।' : 'Could not reach server.';
+              errBox.style.display = 'block';
+            } finally {
+              submitBtn.disabled = false;
+            }
+          };
+          async function signInGoogleAdmin() {
+            if (!state.fb) {
+              showToast(isBn ? 'অনলাইন হোস্টিংয়ে Google লগইন কাজ করে।' : 'Requires HTTP/HTTPS hosting.');
+              return false;
+            }
+            try {
+              const cred = await state.fb.authMod.signInWithPopup(state.fb.auth, state.fb.googleProvider);
+              const isAllowed = await checkUserIsAdmin(cred.user);
+              if (isAllowed) {
+                await exchangeGoogleAdminToken(cred.user);
+                state.adminAuthed = true;
+                state.isGoogleAdmin = true;
+                startAdminRealtimeSync();
+                try {
+                  const cfgSnap = await state.fb.fsMod.getDoc(state.fb.fsMod.doc(state.fb.db, 'store_config', 'public'));
+                  if (!cfgSnap.exists()) {
+                    await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons);
+                  }
+                } catch {}
+                modal.classList.add('hidden');
+                openAdminDashboard();
+                return true;
+              } else {
+                showToast(isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়। অনুমোদিত ইমেইল দিয়ে লগইন করুন বা মালিকের প্যানেল থেকে ইমেইলটি যুক্ত করুন।' : 'Not an authorized admin email.');
+                return false;
               }
             } catch (err) {
               showToast(err?.message || 'Sign-In failed');
+              return false;
             }
-          };
+          }
+
+          document.getElementById('adm-google-btn').onclick = signInGoogleAdmin;
         }
 
         async function openAdminDashboard() {
@@ -5397,25 +6103,27 @@
             } catch {}
           }
 
-          // 2. Fetch Firestore collections independently with Promise.allSettled so one denied collection never blocks Q&A/Orders
+          // 2. Fetch Firestore collections independently with Promise.allSettled
           let fbQuestions = [];
           let fbOrders = [];
           if (state.fb) {
             const { fsMod, db } = state.fb;
             try {
-              const [ordRes, cpnRes, revRes, qaRes, subRes] = await Promise.allSettled([
-                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'orders'), fsMod.limit(100))),
-                fsMod.getDocs(fsMod.collection(db, 'coupons')),
+              const [ordRes, cpnRes, revRes, qaRes, subRes, admEmailRes] = await Promise.allSettled([
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'orders'), fsMod.orderBy('createdAt', 'desc'), fsMod.limit(150))),
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'coupons'), fsMod.limit(50))),
                 fsMod.getDocs(fsMod.query(fsMod.collection(db, 'reviews'), fsMod.limit(100))),
                 fsMod.getDocs(fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(100))),
                 fsMod.getDocs(fsMod.query(fsMod.collection(db, 'newsletter'), fsMod.limit(200))),
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'admin_emails'), fsMod.limit(50))),
               ]);
               if (ordRes.status === 'fulfilled' && !ordRes.value.empty) fbOrders = ordRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-              if (cpnRes.status === 'fulfilled' && !cpnRes.value.empty) state.adminCoupons = cpnRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (cpnRes.status === 'fulfilled' && !cpnRes.value.empty) state.adminCoupons = cpnRes.value.docs.map((d) => normalizeCouponRecord(d.data(), d.id));
               if (revRes.status === 'fulfilled' && !revRes.value.empty) state.adminReviews = revRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
               else if (state.adminReviews.length === 0) state.adminReviews = state.snapshot.reviews.slice();
               if (qaRes.status === 'fulfilled' && !qaRes.value.empty) fbQuestions = qaRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
               if (subRes.status === 'fulfilled' && !subRes.value.empty) state.adminSubscribers = subRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (admEmailRes.status === 'fulfilled' && !admEmailRes.value.empty) state.adminEmailsList = admEmailRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
             } catch {
               if (state.adminReviews.length === 0) state.adminReviews = state.snapshot.reviews.slice();
             }
@@ -5436,12 +6144,14 @@
           state.snapshot.updatedAt = new Date().toISOString();
           saveJson(CACHE_KEY, state.snapshot);
 
-          if (state.fb) {
+          if (state.fb && state.isGoogleAdmin) {
             try {
               const { fsMod, db } = state.fb;
-              await fsMod.setDoc(fsMod.doc(db, 'store_config', 'public'), state.snapshot.config, { merge: true });
-            } catch {
-              // fallback local
+              const cfgPayload = sanitizeStoreConfigForFirestore(state.snapshot.config, fsMod);
+              await fsMod.setDoc(fsMod.doc(db, 'store_config', 'public'), cfgPayload);
+              state.cloudCatalogInitialized = true;
+            } catch (err) {
+              try { handleFirestoreError(err, OperationType.WRITE, 'store_config/public'); } catch {}
             }
           }
           try {
@@ -5495,6 +6205,20 @@
 
           const tabContent = renderAdminTabContent(state.adminTab, isBn, cfg);
           const activeTabObj = tabs.find((t) => t.id === state.adminTab);
+          const cloudSyncBanner = !state.isGoogleAdmin
+            ? `<div style="background:#eff6ff;border:1px solid #93c5fd;color:#1e3a8a;border-radius:12px;padding:12px 14px;margin-bottom:16px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="font-size:12px;line-height:1.5;">
+                  <strong>🔑 ${isBn ? 'পাসওয়ার্ড মোডে লগইন করেছেন (সার্ভার ক্যাটালগ ও অর্ডার সক্রিয়)' : 'Signed In via Password Mode (Server Catalog & Orders Active)'}</strong><br/>
+                  ${isBn ? 'অন্য ডিভাইসেও সাথে সাথে রিয়েল-টাইম ফায়ারবেস সিঙ্ক পেতে চাইলে Google দিয়ে যুক্ত হতে পারেন।' : 'Optionally connect an authorized Google Admin account for instant live Firestore sync across all devices.'}
+                </div>
+                <button type="button" id="adm-banner-google-signin" class="btn-primary" style="font-size:12px;padding:8px 14px;white-space:nowrap;">
+                  🌐 ${isBn ? 'Google সিঙ্ক যুক্ত করুন' : 'Connect Google Sync'}
+                </button>
+              </div>`
+            : `<div style="background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;border-radius:10px;padding:8px 12px;margin-bottom:14px;font-size:12px;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+                <span>✅ ${isBn ? 'ফায়ারবেস রিয়েল-টাইম ক্লাউড সিঙ্ক চালু আছে:' : 'Firebase Real-Time Cloud Sync Active:'} <strong class="font-mono">${escHtml(state.user?.email || '')}</strong></span>
+                <span style="font-size:11px;opacity:0.85;">${isBn ? 'যেকোনো পরিবর্তন সাথে সাথে সব ডিভাইসে আপডেট হবে' : 'All changes broadcast live across devices'}</span>
+              </div>`;
 
           wrap.innerHTML = `
             <div class="modal-header" style="background:#0f172a;color:#fff;border-bottom:1px solid rgba(255,255,255,0.12);">
@@ -5515,7 +6239,7 @@
               </div>
             </div>
             <div class="admin-shell">
-              <main class="admin-main">${tabContent}</main>
+              <main class="admin-main">${cloudSyncBanner}${tabContent}</main>
             </div>
             ${
               state.adminDrawerOpen
@@ -5570,6 +6294,32 @@
               state.adminDrawerOpen = false;
               renderAdminDashboard({ resetScroll: true });
             });
+          });
+          document.getElementById('adm-banner-google-signin')?.addEventListener('click', async () => {
+            if (!state.fb) {
+              showToast(isBn ? 'অনলাইন হোস্টিংয়ে Google লগইন কাজ করে।' : 'Requires HTTP/HTTPS hosting.');
+              return;
+            }
+            try {
+              const cred = await state.fb.authMod.signInWithPopup(state.fb.auth, state.fb.googleProvider);
+              const isAllowed = await checkUserIsAdmin(cred.user);
+              if (isAllowed) {
+                await exchangeGoogleAdminToken(cred.user);
+                state.isGoogleAdmin = true;
+                startAdminRealtimeSync();
+                const cfgSnap = await state.fb.fsMod.getDoc(state.fb.fsMod.doc(state.fb.db, 'store_config', 'public'));
+                if (!cfgSnap.exists()) {
+                  await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons);
+                }
+                await refreshAdminDataFromFirestore();
+                showToast(isBn ? 'Google ক্লাউড সিঙ্ক চালু হয়েছে!' : 'Google Cloud Sync connected!');
+                renderAdminDashboard();
+              } else {
+                showToast(isBn ? 'এই ইমেইলটি অ্যাডমিন হিসেবে অনুমোদিত নয়।' : 'Not an authorized admin email.');
+              }
+            } catch (err) {
+              showToast(err?.message || 'Google Sign-In failed');
+            }
           });
           bindAdminTabEvents(state.adminTab);
 
@@ -6286,7 +7036,17 @@
               <form id="adm-brand-form" class="admin-card" style="margin-bottom:18px;">
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
                   <div class="field-group"><label class="field-label">Brand Name</label><input id="br-name" class="input-control" value="${escHtml(cfg.brandName)}" /></div>
-                  <div class="field-group"><label class="field-label">Logo URL</label><input id="br-logo" class="input-control" value="${escHtml(cfg.logoUrl)}" /></div>
+                  <div class="field-group">
+                    <label class="field-label">${isBn ? 'স্টোর লোগো (URL বা আপলোড)' : 'Store Logo (URL or Upload)'}</label>
+                    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+                      <img id="br-logo-preview" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="Logo Preview" referrerpolicy="no-referrer" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;padding:3px;flex-shrink:0;" />
+                      <label class="btn-outline" style="font-size:12px;padding:7px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
+                        📁 ${isBn ? 'লোগো আপলোড করুন' : 'Upload Logo'}
+                        <input type="file" id="br-logo-file" accept="image/*" style="display:none;" />
+                      </label>
+                    </div>
+                    <input id="br-logo" class="input-control" value="${escHtml(cfg.logoUrl)}" placeholder="/assets/cr7-logo.png" />
+                  </div>
                   <div class="field-group"><label class="field-label">Primary Color</label><input type="color" id="br-prim" class="input-control" style="height:40px;" value="${escHtml(cfg.primaryColor || '#111827')}" /></div>
                   <div class="field-group"><label class="field-label">Accent Color</label><input type="color" id="br-acc" class="input-control" style="height:40px;" value="${escHtml(cfg.accentColor || '#C81E1E')}" /></div>
                   <div class="field-group"><label class="field-label">WhatsApp Number</label><input id="br-wa" class="input-control font-mono" value="${escHtml(soc.whatsapp || '8801306580745')}" /></div>
@@ -6358,18 +7118,42 @@
 
           if (tab === 'security') {
             return `
-              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">Admin Security</h2>
-              <form id="adm-pass-change" class="admin-card" style="max-width:420px;">
-                <div class="field-group"><label class="field-label">New Passcode (min 6 chars)</label><input type="password" id="sec-new-pass" class="input-control" minlength="6" required /></div>
-                <button type="submit" class="btn-primary">Update Passcode</button>
-              </form>
+              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">${isBn ? 'অ্যাডমিন সিকিউরিটি ও মাল্টি-ডিভাইস অ্যাক্সেস' : 'Admin Security & Multi-Device Access'}</h2>
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px;">
+                <div class="admin-card">
+                  <h3 style="font-size:15px;font-weight:800;margin-bottom:8px;">🌐 ${isBn ? 'অনুমোদিত অ্যাডমিন ইমেইলসমূহ (ল্যাপটপ/মোবাইল)' : 'Authorized Admin Emails (Multi-Device)'}</h3>
+                  <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">
+                    ${isBn ? 'অন্য ল্যাপটপ বা মোবাইলে ভিন্ন কোনো Gmail দিয়ে অ্যাডমিন প্যানেল ও রিয়েল-টাইম ক্লাউড সিঙ্ক খুলতে নিচে সেই Gmail যোগ করুন।' : 'Add additional Gmail addresses so they can sign in on laptops or other phones with full real-time Firestore sync.'}
+                  </p>
+                  <div style="display:flex;flex-direction:column;gap:6px;margin-bottom:12px;">
+                    ${BOOTSTRAPPED_ADMIN_EMAILS.map((em) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;background:var(--bg);"><span class="font-mono">${escHtml(em)}</span><span class="pill-status" style="background:#dcfce7;color:#166534;">Owner</span></div>`).join('')}
+                    ${(state.adminEmailsList || [])
+                      .filter((x) => !BOOTSTRAPPED_ADMIN_EMAILS.includes(String(x.email || x.id || '').toLowerCase()))
+                      .map((x) => `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-size:12px;"><span class="font-mono">${escHtml(x.email || x.id)}</span><button type="button" class="btn-outline" style="padding:3px 8px;font-size:11px;color:var(--danger);" data-del-adm-email="${escHtml(x.id || x.email)}">${isBn ? 'মুছুন' : 'Remove'}</button></div>`)
+                      .join('')}
+                  </div>
+                  <form id="adm-add-email-form" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input type="email" id="sec-new-adm-email" class="input-control font-mono" style="flex:1;min-width:180px;" placeholder="example@gmail.com" required />
+                    <button type="submit" class="btn-primary">+ ${isBn ? 'যোগ করুন' : 'Authorize'}</button>
+                  </form>
+                </div>
+
+                <form id="adm-pass-change" class="admin-card">
+                  <h3 style="font-size:15px;font-weight:800;margin-bottom:8px;">🔑 ${isBn ? 'অ্যাডমিন পাসওয়ার্ড পরিবর্তন' : 'Update Admin Password'}</h3>
+                  <p style="font-size:12px;color:var(--muted);margin-bottom:10px;">
+                    ${isBn ? 'যেকোনো ডিভাইস থেকে পাসওয়ার্ড দিয়ে লগইন করার জন্য আপনার অ্যাডমিন পাসওয়ার্ড পরিবর্তন করতে পারেন।' : 'Update your server admin password used to unlock the dashboard without Google Sign-In.'}
+                  </p>
+                  <div class="field-group"><label class="field-label">${isBn ? 'নতুন পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)' : 'New Password (min 6 chars)'}</label><input type="password" id="sec-new-pass" class="input-control font-mono" minlength="6" required /></div>
+                  <button type="submit" class="btn-primary">${isBn ? 'পাসওয়ার্ড আপডেট করুন' : 'Update Password'}</button>
+                </form>
+              </div>
             `;
           }
 
           return `
             <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">Database Seeder</h2>
             <div class="admin-card">
-              <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Restore default CR7 STAR SPORTS products, categories, banners, coupons, and sync to Firestore.</p>
+              <p style="font-size:13px;color:var(--muted);margin-bottom:14px;">Restore default CR7 STAR SPORTS products, categories, banners, coupons, and sync all collections to Firestore for real-time multi-device sync.</p>
               <button type="button" id="adm-seed-all" class="btn-accent">🌱 Seed Default Catalog to Firestore & Local</button>
             </div>
           `;
@@ -6508,35 +7292,42 @@
             } catch {}
           }
 
-          if (state.fb) {
+          if (state.fb && state.isGoogleAdmin) {
             try {
               const { fsMod, db } = state.fb;
               const oid = order.orderId || order.id;
-              const fsStatus = patch.status === 'packed' ? 'processing' : patch.status;
-              const ordPatch = { updatedAt: fsMod.serverTimestamp() };
-              const trkPatch = { updatedAt: fsMod.serverTimestamp() };
-              if (fsStatus) {
-                ordPatch.status = fsStatus;
-                trkPatch.status = fsStatus;
+              const ordRef = fsMod.doc(db, 'orders', oid);
+              const trkRef = fsMod.doc(db, 'order_tracking', oid);
+              const ordSnap = await fsMod.getDoc(ordRef);
+              if (ordSnap.exists()) {
+                const ordPatch = { updatedAt: fsMod.serverTimestamp() };
+                const trkPatch = { updatedAt: fsMod.serverTimestamp() };
+                if (patch.status) {
+                  ordPatch.status = patch.status;
+                  trkPatch.status = patch.status;
+                }
+                if (typeof patch.paymentVerified === 'boolean') ordPatch.paymentVerified = patch.paymentVerified;
+                if (typeof patch.trackingCode === 'string') {
+                  ordPatch.trackingCode = patch.trackingCode;
+                  trkPatch.trackingCode = patch.trackingCode;
+                }
+                if (typeof patch.consignmentId === 'string') {
+                  ordPatch.consignmentId = patch.consignmentId;
+                  trkPatch.consignmentId = patch.consignmentId;
+                }
+                if (typeof patch.courierStatus === 'string') {
+                  ordPatch.courierStatus = patch.courierStatus;
+                  trkPatch.courierStatus = patch.courierStatus;
+                }
+                const trkSnap = await fsMod.getDoc(trkRef);
+                const writes = [fsMod.updateDoc(ordRef, ordPatch)];
+                if (trkSnap.exists()) writes.push(fsMod.updateDoc(trkRef, trkPatch));
+                await Promise.all(writes);
               }
-              if (typeof patch.paymentVerified === 'boolean') ordPatch.paymentVerified = patch.paymentVerified;
-              if (typeof patch.trackingCode === 'string') {
-                ordPatch.trackingCode = patch.trackingCode;
-                trkPatch.trackingCode = patch.trackingCode;
-              }
-              if (typeof patch.consignmentId === 'string') {
-                ordPatch.consignmentId = patch.consignmentId;
-                trkPatch.consignmentId = patch.consignmentId;
-              }
-              if (typeof patch.courierStatus === 'string') {
-                ordPatch.courierStatus = patch.courierStatus;
-                trkPatch.courierStatus = patch.courierStatus;
-              }
-              await Promise.allSettled([
-                fsMod.updateDoc(fsMod.doc(db, 'orders', oid), ordPatch),
-                fsMod.updateDoc(fsMod.doc(db, 'order_tracking', oid), trkPatch),
-              ]);
-            } catch {}
+            } catch (err) {
+              try { handleFirestoreError(err, OperationType.UPDATE, `orders/${order.orderId || order.id}`); } catch {}
+              showToast(state.lang === 'bn' ? 'ফায়ারবেসে অর্ডার আপডেট করতে ব্যর্থ হয়েছে!' : 'Failed to update order in cloud!');
+            }
           }
         }
 
@@ -6585,7 +7376,7 @@
           const soc = cfg.social || DEFAULT_STORE_CONFIG.social;
           const pm = getPaymentMethodMeta(order.paymentMethod, isBn, cfg, order);
           const st = getOrderStatusMeta(order.status, isBn);
-          const logoUrl = resolveImgSrc(cfg.logoUrl || DEFAULT_STORE_CONFIG.logoUrl);
+          const logoUrl = resolveImgSrc(cfg.logoUrl || DEFAULT_STORE_CONFIG.logoUrl) || resolveImgSrc('/assets/cr7-logo.png');
           const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-US') : new Date().toLocaleDateString();
           const subtotalCalc = Number(order.subtotal) || (order.items || []).reduce((s, i) => s + (Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 0);
           const delivCalc = Number(order.deliveryCharge) || 0;
@@ -6597,7 +7388,7 @@
             <div style="max-width:780px;margin:0 auto;border:1px solid #d1d5db;border-radius:12px;padding:24px;background:#ffffff;color:#111827;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:16px;border-bottom:2px solid #111827;margin-bottom:18px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:14px;">
-                  ${logoUrl ? `<img src="${escHtml(logoUrl)}" alt="${escHtml(cfg.brandName)}" style="width:62px;height:62px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />` : ''}
+                  ${logoUrl ? `<img src="${escHtml(logoUrl)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:62px;height:62px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />` : ''}
                   <div>
                     <h1 style="font-size:22px;font-weight:900;margin:0;letter-spacing:-0.02em;color:#111827;">${escHtml(cfg.brandName || 'CR7 STAR SPORTS')}</h1>
                     <div style="font-size:12px;color:#4b5563;margin-top:2px;">${isBn ? 'বাংলাদেশের প্রিমিয়াম স্পোর্টসওয়্যার ও ফ্যাশন' : 'Premium Sportswear & Lifestyle Brand'}</div>
@@ -7084,9 +7875,9 @@
                   img.onerror = () => resolve(dataUrl);
                   img.onload = () => {
                     try {
-                      const maxDim = 900;
-                      let w = img.naturalWidth || img.width || 800;
-                      let h = img.naturalHeight || img.height || 800;
+                      const maxDim = 750;
+                      let w = img.naturalWidth || img.width || 750;
+                      let h = img.naturalHeight || img.height || 750;
                       if (w > maxDim || h > maxDim) {
                         if (w >= h) {
                           h = Math.round((h * maxDim) / w);
@@ -7102,7 +7893,10 @@
                       const ctx = canvas.getContext('2d');
                       if (!ctx) return resolve(dataUrl);
                       ctx.drawImage(img, 0, 0, w, h);
-                      const compressed = canvas.toDataURL('image/jpeg', 0.8);
+                      let compressed = canvas.toDataURL('image/jpeg', 0.72);
+                      if (compressed.length > 220000) {
+                        compressed = canvas.toDataURL('image/jpeg', 0.56);
+                      }
                       resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
                     } catch {
                       resolve(dataUrl);
@@ -7135,10 +7929,12 @@
                 const pid = b.getAttribute('data-del-prod');
                 state.snapshot.products = state.snapshot.products.filter((p) => p.id !== pid);
                 await saveSnapshotToCloudAndLocal();
-                if (state.fb) {
+                if (state.fb && state.isGoogleAdmin) {
                   try {
                     await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'products', pid));
-                  } catch {}
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `products/${pid}`); } catch {}
+                  }
                 }
                 showToast('Product deleted!');
                 renderAdminDashboard();
@@ -7367,17 +8163,13 @@
                 state.snapshot.products.unshift(prod);
               }
               state.productFormDraft = null;
+              const cloudOk = await saveProductToFirestore(prod);
               await saveSnapshotToCloudAndLocal();
-              if (state.fb) {
-                try {
-                  await state.fb.fsMod.setDoc(
-                    state.fb.fsMod.doc(state.fb.db, 'products', prod.id),
-                    Object.assign({}, prod, { createdAt: state.fb.fsMod.serverTimestamp(), updatedAt: state.fb.fsMod.serverTimestamp() }),
-                    { merge: true }
-                  );
-                } catch {}
-              }
-              showToast(state.lang === 'bn' ? 'পণ্য সফলভাবে সেভ হয়েছে!' : 'Product saved successfully!');
+              showToast(
+                cloudOk || !state.isGoogleAdmin
+                  ? (state.lang === 'bn' ? 'পণ্য সফলভাবে সেভ ও সিঙ্ক হয়েছে!' : 'Product saved & synced!')
+                  : (state.lang === 'bn' ? 'লোকালে সেভ হয়েছে (ক্লাউড সিঙ্ক ব্যর্থ)' : 'Saved locally (Cloud sync failed)')
+              );
               renderAdminDashboard();
             };
           }
@@ -7386,21 +8178,38 @@
             document.getElementById('adm-cat-form').onsubmit = async (e) => {
               e.preventDefault();
               const en = document.getElementById('c-en').value.trim();
-              state.snapshot.categories.push({
+              const cat = {
                 id: 'cat_' + Date.now(),
                 nameBn: document.getElementById('c-bn').value.trim(),
                 nameEn: en,
-                slug: en.toLowerCase().replace(/[^a-z0-9]+/g, '-'),
+                slug: (en.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'cat-' + Date.now()),
                 image: document.getElementById('c-img').value.trim(),
                 order: state.snapshot.categories.length + 1,
                 active: true,
-              });
+              };
+              state.snapshot.categories.push(cat);
+              if (state.fb && state.isGoogleAdmin) {
+                try {
+                  const { fsMod, db } = state.fb;
+                  await fsMod.setDoc(fsMod.doc(db, 'categories', cat.id), sanitizeCategoryForFirestore(cat, cat.order - 1, fsMod));
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.WRITE, `categories/${cat.id}`); } catch {}
+                }
+              }
               await saveSnapshotToCloudAndLocal();
               renderAdminDashboard();
             };
             document.querySelectorAll('[data-del-cat]').forEach((b) => {
               b.addEventListener('click', async () => {
-                state.snapshot.categories = state.snapshot.categories.filter((c) => c.id !== b.getAttribute('data-del-cat'));
+                const cid = b.getAttribute('data-del-cat');
+                state.snapshot.categories = state.snapshot.categories.filter((c) => c.id !== cid);
+                if (state.fb && state.isGoogleAdmin) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'categories', cid));
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `categories/${cid}`); } catch {}
+                  }
+                }
                 await saveSnapshotToCloudAndLocal();
                 renderAdminDashboard();
               });
@@ -7410,7 +8219,7 @@
           if (tab === 'banners') {
             document.getElementById('adm-ban-form').onsubmit = async (e) => {
               e.preventDefault();
-              state.snapshot.banners.push({
+              const ban = {
                 id: 'ban_' + Date.now(),
                 titleBn: document.getElementById('b-title-bn').value.trim(),
                 titleEn: document.getElementById('b-title-en').value.trim(),
@@ -7422,13 +8231,30 @@
                 image: document.getElementById('b-img').value.trim(),
                 order: state.snapshot.banners.length + 1,
                 active: true,
-              });
+              };
+              state.snapshot.banners.push(ban);
+              if (state.fb && state.isGoogleAdmin) {
+                try {
+                  const { fsMod, db } = state.fb;
+                  await fsMod.setDoc(fsMod.doc(db, 'banners', ban.id), sanitizeBannerForFirestore(ban, ban.order - 1, fsMod));
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.WRITE, `banners/${ban.id}`); } catch {}
+                }
+              }
               await saveSnapshotToCloudAndLocal();
               renderAdminDashboard();
             };
             document.querySelectorAll('[data-del-ban]').forEach((b) => {
               b.addEventListener('click', async () => {
-                state.snapshot.banners = state.snapshot.banners.filter((x) => x.id !== b.getAttribute('data-del-ban'));
+                const bid = b.getAttribute('data-del-ban');
+                state.snapshot.banners = state.snapshot.banners.filter((x) => x.id !== bid);
+                if (state.fb && state.isGoogleAdmin) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'banners', bid));
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `banners/${bid}`); } catch {}
+                  }
+                }
                 await saveSnapshotToCloudAndLocal();
                 renderAdminDashboard();
               });
@@ -7438,27 +8264,40 @@
           if (tab === 'coupons') {
             document.getElementById('adm-cpn-form').onsubmit = async (e) => {
               e.preventDefault();
-              const cpn = {
-                id: 'cpn_' + Date.now(),
-                code: document.getElementById('cpn-code').value.trim().toUpperCase(),
+              const rawCode = document.getElementById('cpn-code').value.trim().toUpperCase();
+              const cpn = normalizeCouponRecord({
+                code: rawCode,
                 discountType: document.getElementById('cpn-type').value,
                 value: Number(document.getElementById('cpn-val').value) || 10,
                 minOrder: Number(document.getElementById('cpn-min').value) || 0,
                 active: true,
-              };
-              state.adminCoupons.push(cpn);
+              }, rawCode);
+              state.adminCoupons = [cpn, ...state.adminCoupons.filter((x) => x.code !== cpn.code)];
               saveJson(LOCAL_COUPONS_KEY, state.adminCoupons);
-              if (state.fb) {
+              if (state.fb && state.isGoogleAdmin) {
                 try {
-                  await state.fb.fsMod.setDoc(state.fb.fsMod.doc(state.fb.db, 'coupons', cpn.id), cpn);
-                } catch {}
+                  const { fsMod, db } = state.fb;
+                  await fsMod.setDoc(fsMod.doc(db, 'coupons', cpn.code), sanitizeCouponForFirestore(cpn, fsMod));
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.WRITE, `coupons/${cpn.code}`); } catch {}
+                }
               }
               renderAdminDashboard();
             };
             document.querySelectorAll('[data-del-cpn]').forEach((b) => {
-              b.addEventListener('click', () => {
-                state.adminCoupons = state.adminCoupons.filter((c) => c.id !== b.getAttribute('data-del-cpn'));
+              b.addEventListener('click', async () => {
+                const cid = b.getAttribute('data-del-cpn');
+                const target = state.adminCoupons.find((c) => c.id === cid || c.code === cid);
+                const docId = target?.code || cid;
+                state.adminCoupons = state.adminCoupons.filter((c) => c.id !== cid && c.code !== docId);
                 saveJson(LOCAL_COUPONS_KEY, state.adminCoupons);
+                if (state.fb && state.isGoogleAdmin && docId) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'coupons', docId));
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `coupons/${docId}`); } catch {}
+                  }
+                }
                 renderAdminDashboard();
               });
             });
@@ -7473,10 +8312,30 @@
                 r.approved = !r.approved;
                 state.snapshot.reviews = state.adminReviews.filter((x) => x.approved);
                 await saveSnapshotToCloudAndLocal();
-                if (state.fb) {
+                if (state.fb && state.isGoogleAdmin) {
                   try {
-                    await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'reviews', rid), { approved: r.approved });
-                  } catch {}
+                    const { fsMod, db } = state.fb;
+                    const revRef = fsMod.doc(db, 'reviews', rid);
+                    const snap = await fsMod.getDoc(revRef);
+                    if (snap.exists()) {
+                      await fsMod.updateDoc(revRef, { approved: r.approved, updatedAt: fsMod.serverTimestamp() });
+                    } else {
+                      await fsMod.setDoc(revRef, {
+                        id: sanitizeId(rid),
+                        productId: sanitizeId(r.productId || 'general'),
+                        productName: String(r.productName || '').slice(0, 160),
+                        userId: sanitizeId(r.userId || 'guest'),
+                        authorName: String(r.authorName || 'Customer').slice(0, 100),
+                        rating: Math.max(1, Math.min(5, Number(r.rating) || 5)),
+                        comment: String(r.comment || 'Great').slice(0, 1000),
+                        approved: Boolean(r.approved),
+                        createdAt: fsMod.serverTimestamp(),
+                        updatedAt: fsMod.serverTimestamp(),
+                      });
+                    }
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.UPDATE, `reviews/${rid}`); } catch {}
+                  }
                 }
                 renderAdminDashboard();
               });
@@ -7486,6 +8345,13 @@
                 const rid = b.getAttribute('data-del-rev');
                 state.adminReviews = state.adminReviews.filter((x) => x.id !== rid);
                 state.snapshot.reviews = state.adminReviews.filter((x) => x.approved);
+                if (state.fb && state.isGoogleAdmin) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'reviews', rid));
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `reviews/${rid}`); } catch {}
+                  }
+                }
                 await saveSnapshotToCloudAndLocal();
                 renderAdminDashboard();
               });
@@ -7583,7 +8449,7 @@
           if (tab === 'social') {
             document.getElementById('adm-soc-form').onsubmit = async (e) => {
               e.preventDefault();
-              state.snapshot.socialPosts.push({
+              const post = {
                 id: 'soc_' + Date.now(),
                 platform: document.getElementById('soc-plat').value,
                 captionBn: document.getElementById('soc-cap-bn').value.trim(),
@@ -7591,13 +8457,30 @@
                 image: document.getElementById('soc-img').value.trim(),
                 url: document.getElementById('soc-url').value.trim(),
                 active: true,
-              });
+              };
+              state.snapshot.socialPosts.push(post);
+              if (state.fb && state.isGoogleAdmin) {
+                try {
+                  const { fsMod, db } = state.fb;
+                  await fsMod.setDoc(fsMod.doc(db, 'social_posts', post.id), sanitizeSocialPostForFirestore(post, fsMod));
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.WRITE, `social_posts/${post.id}`); } catch {}
+                }
+              }
               await saveSnapshotToCloudAndLocal();
               renderAdminDashboard();
             };
             document.querySelectorAll('[data-del-soc]').forEach((b) => {
               b.addEventListener('click', async () => {
-                state.snapshot.socialPosts = state.snapshot.socialPosts.filter((x) => x.id !== b.getAttribute('data-del-soc'));
+                const sid = b.getAttribute('data-del-soc');
+                state.snapshot.socialPosts = state.snapshot.socialPosts.filter((x) => x.id !== sid);
+                if (state.fb && state.isGoogleAdmin) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'social_posts', sid));
+                  } catch (err) {
+                    try { handleFirestoreError(err, OperationType.DELETE, `social_posts/${sid}`); } catch {}
+                  }
+                }
                 await saveSnapshotToCloudAndLocal();
                 renderAdminDashboard();
               });
@@ -7655,10 +8538,49 @@
                 .catch(() => {});
             }
 
+            document.getElementById('br-logo').oninput = (ev) => {
+              const prev = document.getElementById('br-logo-preview');
+              if (prev) prev.src = resolveImgSrc(ev.target.value.trim()) || resolveImgSrc('/assets/cr7-logo.png');
+            };
+            document.getElementById('br-logo-file').onchange = (ev) => {
+              const file = ev.target.files?.[0];
+              if (!file) return;
+              const reader = new FileReader();
+              reader.onload = () => {
+                const img = new Image();
+                img.onload = () => {
+                  const maxSide = 280;
+                  let w = img.width;
+                  let h = img.height;
+                  if (w > maxSide || h > maxSide) {
+                    const ratio = Math.min(maxSide / w, maxSide / h);
+                    w = Math.max(1, Math.round(w * ratio));
+                    h = Math.max(1, Math.round(h * ratio));
+                  }
+                  const canvas = document.createElement('canvas');
+                  canvas.width = w;
+                  canvas.height = h;
+                  const ctx = canvas.getContext('2d');
+                  ctx.clearRect(0, 0, w, h);
+                  ctx.drawImage(img, 0, 0, w, h);
+                  let dataUrl = canvas.toDataURL('image/png');
+                  if (dataUrl.length > 90000) dataUrl = canvas.toDataURL('image/webp', 0.82);
+                  if (dataUrl.length > 90000) dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+                  document.getElementById('br-logo').value = dataUrl;
+                  const prev = document.getElementById('br-logo-preview');
+                  if (prev) prev.src = dataUrl;
+                  showToast(state.lang === 'bn' ? 'লোগো লোড হয়েছে! সেভ করতে Save বাটনে ক্লিক করুন।' : 'Logo ready! Click Save to publish.');
+                };
+                img.src = reader.result;
+              };
+              reader.readAsDataURL(file);
+            };
             document.getElementById('adm-brand-form').onsubmit = async (e) => {
               e.preventDefault();
+              const nextLogo = document.getElementById('br-logo').value.trim() || '/assets/cr7-logo.png';
               state.snapshot.config.brandName = document.getElementById('br-name').value.trim();
-              state.snapshot.config.logoUrl = document.getElementById('br-logo').value.trim();
+              state.snapshot.config.logoUrl = nextLogo;
+              state.snapshot.config.faviconUrl = nextLogo;
               state.snapshot.config.primaryColor = document.getElementById('br-prim').value;
               state.snapshot.config.accentColor = document.getElementById('br-acc').value;
               state.snapshot.config.announcementBn = document.getElementById('br-ann-bn').value.trim();
@@ -7750,8 +8672,11 @@
 
           if (tab === 'sync') {
             document.getElementById('adm-sync-now').onclick = async () => {
+              if (state.fb && state.isGoogleAdmin) {
+                await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons, { includeReviews: false });
+              }
               await saveSnapshotToCloudAndLocal();
-              showToast('Catalog synced & published!');
+              showToast(state.lang === 'bn' ? 'সব পণ্য ও ক্যাটালগ ক্লাউডে সিঙ্ক হয়েছে!' : 'Catalog synced & published!');
               renderAdminDashboard();
             };
             document.getElementById('adm-download-json').onclick = () => {
@@ -7764,18 +8689,70 @@
           }
 
           if (tab === 'security') {
+            document.getElementById('adm-add-email-form')?.addEventListener('submit', async (e) => {
+              e.preventDefault();
+              const rawEmail = (document.getElementById('sec-new-adm-email')?.value || '').trim().toLowerCase();
+              if (!rawEmail) return;
+              if (!state.fb || !state.isGoogleAdmin) {
+                showToast(state.lang === 'bn' ? 'ইমেইল যোগ করতে প্রথমে Google অ্যাডমিন সাইন-ইন করুন।' : 'Sign in as Google Admin first to add admin emails.');
+                return;
+              }
+              try {
+                const { fsMod, db } = state.fb;
+                await fsMod.setDoc(fsMod.doc(db, 'admin_emails', rawEmail), {
+                  email: rawEmail,
+                  addedBy: state.user?.email || '',
+                  createdAt: fsMod.serverTimestamp(),
+                });
+                showToast(state.lang === 'bn' ? `${rawEmail} কে অ্যাডমিন অনুমতি দেওয়া হয়েছে!` : `Authorized ${rawEmail} as admin!`);
+                e.target.reset();
+              } catch (err) {
+                try { handleFirestoreError(err, OperationType.WRITE, `admin_emails/${rawEmail}`); } catch {}
+                showToast(state.lang === 'bn' ? 'সঠিক Gmail ঠিকানা দিন।' : 'Enter a valid email address.');
+              }
+            });
+            document.querySelectorAll('[data-del-adm-email]').forEach((btn) => {
+              btn.addEventListener('click', async () => {
+                const emId = btn.getAttribute('data-del-adm-email');
+                if (!state.fb || !state.isGoogleAdmin || !emId) return;
+                try {
+                  await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'admin_emails', emId));
+                  showToast(state.lang === 'bn' ? 'অ্যাডমিন ইমেইল সরানো হয়েছে।' : 'Admin email removed.');
+                } catch (err) {
+                  try { handleFirestoreError(err, OperationType.DELETE, `admin_emails/${emId}`); } catch {}
+                }
+              });
+            });
             document.getElementById('adm-pass-change').onsubmit = async (e) => {
               e.preventDefault();
               const nextPass = document.getElementById('sec-new-pass').value.trim();
-              localStorage.setItem(LOCAL_PASSCODE_KEY, nextPass);
+              if (nextPass.length < 6) {
+                showToast(state.lang === 'bn' ? 'পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।' : 'Password must be at least 6 characters.');
+                return;
+              }
+              if (window.location.protocol === 'file:') {
+                localStorage.setItem(LOCAL_PASSCODE_KEY, nextPass);
+                showToast(state.lang === 'bn' ? 'পাসওয়ার্ড আপডেট হয়েছে!' : 'Password updated!');
+                return;
+              }
               try {
-                await fetch('/api/admin/change-passcode', {
+                const hdrs = { 'Content-Type': 'application/json' };
+                if (state.adminToken) hdrs['Authorization'] = `Bearer ${state.adminToken}`;
+                const resp = await fetch('/api/admin/change-passcode', {
                   method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
+                  headers: hdrs,
                   body: JSON.stringify({ newPasscode: nextPass }),
                 });
-              } catch {}
-              showToast('Passcode updated!');
+                const rd = await resp.json().catch(() => ({}));
+                if (resp.ok && rd?.ok) {
+                  e.target.reset();
+                  showToast(state.lang === 'bn' ? 'অ্যাডমিন পাসওয়ার্ড সফলভাবে আপডেট হয়েছে!' : 'Admin password updated successfully!');
+                } else {
+                  showToast(rd?.error || (state.lang === 'bn' ? 'পাসওয়ার্ড আপডেট করা যায়নি।' : 'Could not update password.'));
+                }
+              } catch {
+                showToast(state.lang === 'bn' ? 'সার্ভারের সাথে সংযোগ ব্যর্থ হয়েছে।' : 'Server connection failed.');
+              }
             };
           }
 
@@ -7784,8 +8761,11 @@
               state.snapshot = getDefaultSnapshot();
               state.adminCoupons = JSON.parse(JSON.stringify(DEFAULT_COUPONS));
               saveJson(LOCAL_COUPONS_KEY, state.adminCoupons);
+              if (state.fb && state.isGoogleAdmin) {
+                await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons);
+              }
               await saveSnapshotToCloudAndLocal();
-              showToast('Default catalog seeded!');
+              showToast(state.lang === 'bn' ? 'ডিফল্ট ক্যাটালগ ক্লাউড ও লোকালে সিড হয়েছে!' : 'Default catalog seeded!');
               renderAdminDashboard();
             };
           }
@@ -7931,6 +8911,12 @@
           if (window.location.hash === '#track') {
             openTrackModal();
           }
+          try {
+            const spAdm = new URLSearchParams(window.location.search);
+            if (spAdm.get('admin') === '1' || window.location.hash === '#admin') {
+              openAdminLoginModal();
+            }
+          } catch {}
         }
 
         if (document.readyState === 'loading') {

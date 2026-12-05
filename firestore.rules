@@ -11,6 +11,10 @@ service cloud.firestore {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidEmailDocId(id) {
+      return id is string && id.size() >= 3 && id.size() <= 160 && id.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
     function incoming() {
       return request.resource.data;
     }
@@ -33,8 +37,10 @@ service cloud.firestore {
 
     function isAdmin() {
       return isVerified() && (
-        request.auth.token.email == 'sohel901190@gmail.com' ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        request.auth.token.email.lower() == 'sohel901170@gmail.com' ||
+        request.auth.token.email.lower() == 'sohel901190@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        exists(/databases/$(database)/documents/admin_emails/$(request.auth.token.email.lower()))
       );
     }
 
@@ -53,6 +59,14 @@ service cloud.firestore {
         isValidId(data.uid) &&
         isValidString(data.email, 3, 160) &&
         (!('displayName' in data) || isValidString(data.displayName, 0, 100)) &&
+        (!('addedBy' in data) || isValidString(data.addedBy, 0, 160)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAdminEmail(data) {
+      return data.keys().hasAll(['email', 'createdAt']) &&
+        data.keys().hasOnly(['email', 'addedBy', 'createdAt']) &&
+        isValidString(data.email, 3, 160) &&
         (!('addedBy' in data) || isValidString(data.addedBy, 0, 160)) &&
         data.createdAt is timestamp;
     }
@@ -143,12 +157,12 @@ service cloud.firestore {
           'brandName', 'logoUrl', 'faviconUrl', 'primaryColor', 'accentColor',
           'announcementEn', 'announcementBn', 'announcementActive', 'defaultLanguage',
           'minOrderAmount', 'catalogVersion', 'sections', 'shipping', 'payments',
-          'social', 'updatedAt'
+          'social', 'facebookAutoPost', 'updatedAt'
         ]) &&
         isValidString(data.brandName, 1, 100) &&
         (data.defaultLanguage == 'bn' || data.defaultLanguage == 'en') &&
-        (!('logoUrl' in data) || isValidString(data.logoUrl, 0, 1000)) &&
-        (!('faviconUrl' in data) || isValidString(data.faviconUrl, 0, 1000)) &&
+        (!('logoUrl' in data) || isValidString(data.logoUrl, 0, 120000)) &&
+        (!('faviconUrl' in data) || isValidString(data.faviconUrl, 0, 120000)) &&
         (!('primaryColor' in data) || isValidString(data.primaryColor, 0, 32)) &&
         (!('accentColor' in data) || isValidString(data.accentColor, 0, 32)) &&
         (!('announcementEn' in data) || isValidString(data.announcementEn, 0, 260)) &&
@@ -160,6 +174,7 @@ service cloud.firestore {
         (!('shipping' in data) || data.shipping is map) &&
         (!('payments' in data) || data.payments is map) &&
         (!('social' in data) || data.social is map) &&
+        (!('facebookAutoPost' in data) || data.facebookAutoPost is map) &&
         data.updatedAt is timestamp;
     }
 
@@ -186,20 +201,21 @@ service cloud.firestore {
         ]) &&
         data.keys().hasOnly([
           'orderId', 'userId', 'isGuest', 'customerName', 'phone', 'email',
-          'district', 'address', 'note', 'items', 'subtotal', 'deliveryCharge',
-          'discount', 'couponCode', 'total', 'paymentMethod', 'trxId',
-          'paymentVerified', 'status', 'consignmentId', 'trackingCode',
-          'courierStatus', 'createdAt', 'updatedAt'
+          'district', 'thana', 'address', 'note', 'items', 'subtotal', 'deliveryCharge',
+          'discount', 'couponCode', 'total', 'paymentMethod', 'paymentAccountNumber',
+          'paymentAccountType', 'trxId', 'paymentVerified', 'status', 'consignmentId',
+          'trackingCode', 'courierStatus', 'createdAt', 'updatedAt'
         ]) &&
         isValidId(data.orderId) &&
         data.orderId.size() <= 64 &&
         isValidString(data.userId, 1, 128) &&
         data.isGuest is bool &&
-        isValidString(data.customerName, 2, 120) &&
+        isValidString(data.customerName, 1, 120) &&
         isValidString(data.phone, 6, 32) &&
         (!('email' in data) || isValidString(data.email, 0, 160)) &&
         isValidString(data.district, 2, 80) &&
-        isValidString(data.address, 4, 500) &&
+        (!('thana' in data) || isValidString(data.thana, 0, 80)) &&
+        isValidString(data.address, 2, 500) &&
         (!('note' in data) || isValidString(data.note, 0, 400)) &&
         data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map &&
         isValidNonNegNumber(data.subtotal) &&
@@ -208,9 +224,11 @@ service cloud.firestore {
         (!('couponCode' in data) || isValidString(data.couponCode, 0, 40)) &&
         isValidNonNegNumber(data.total) &&
         (data.paymentMethod in ['cod', 'bkash', 'nagad', 'rocket', 'bank']) &&
+        (!('paymentAccountNumber' in data) || isValidString(data.paymentAccountNumber, 0, 120)) &&
+        (!('paymentAccountType' in data) || isValidString(data.paymentAccountType, 0, 80)) &&
         (!('trxId' in data) || isValidString(data.trxId, 0, 100)) &&
         (!('paymentVerified' in data) || data.paymentVerified is bool) &&
-        (data.status in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']) &&
+        (data.status in ['pending', 'confirmed', 'packed', 'processing', 'shipped', 'delivered', 'cancelled']) &&
         (!('consignmentId' in data) || isValidString(data.consignmentId, 0, 80)) &&
         (!('trackingCode' in data) || isValidString(data.trackingCode, 0, 80)) &&
         (!('courierStatus' in data) || isValidString(data.courierStatus, 0, 80)) &&
@@ -226,7 +244,7 @@ service cloud.firestore {
         ]) &&
         isValidId(data.orderId) &&
         data.orderId.size() <= 64 &&
-        (data.status in ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled']) &&
+        (data.status in ['pending', 'confirmed', 'packed', 'processing', 'shipped', 'delivered', 'cancelled']) &&
         (!('courierName' in data) || isValidString(data.courierName, 0, 64)) &&
         (!('trackingCode' in data) || isValidString(data.trackingCode, 0, 80)) &&
         (!('consignmentId' in data) || isValidString(data.consignmentId, 0, 80)) &&
@@ -258,10 +276,10 @@ service cloud.firestore {
         data.keys().hasOnly(['id', 'label', 'recipientName', 'phone', 'district', 'address', 'isDefault', 'updatedAt']) &&
         isValidId(data.id) &&
         isValidString(data.label, 1, 60) &&
-        isValidString(data.recipientName, 2, 120) &&
+        isValidString(data.recipientName, 1, 120) &&
         isValidString(data.phone, 6, 32) &&
         isValidString(data.district, 2, 80) &&
-        isValidString(data.address, 4, 500) &&
+        isValidString(data.address, 2, 500) &&
         (!('isDefault' in data) || data.isDefault is bool) &&
         data.updatedAt is timestamp;
     }
@@ -354,6 +372,14 @@ service cloud.firestore {
       allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
       allow update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
       allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    match /admin_emails/{emailId} {
+      allow get: if isVerified() && isValidEmailDocId(emailId) && (isAdmin() || request.auth.token.email.lower() == emailId);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidEmailDocId(emailId) && isValidAdminEmail(incoming()) && incoming().email.lower() == emailId && incoming().createdAt == request.time;
+      allow update: if isAdmin() && isValidEmailDocId(emailId) && isValidAdminEmail(incoming()) && incoming().email.lower() == emailId && incoming().createdAt == existing().createdAt;
+      allow delete: if isAdmin() && isValidEmailDocId(emailId);
     }
 
     match /products/{productId} {

@@ -13,6 +13,17 @@
       },
       "required": ["uid", "email", "createdAt"]
     },
+    "AdminEmail": {
+      "title": "AdminEmail",
+      "description": "Authorized administrator Google email allowlist entry for multi-device access.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "maxLength": 160 },
+        "addedBy": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
     "Product": {
       "title": "Product",
       "description": "Public storefront product listing with bilingual fields, pricing tiers, variants, and YouTube review URL.",
@@ -102,8 +113,8 @@
       "type": "object",
       "properties": {
         "brandName": { "type": "string", "maxLength": 100 },
-        "logoUrl": { "type": "string", "maxLength": 1000 },
-        "faviconUrl": { "type": "string", "maxLength": 1000 },
+        "logoUrl": { "type": "string", "maxLength": 120000 },
+        "faviconUrl": { "type": "string", "maxLength": 120000 },
         "primaryColor": { "type": "string", "maxLength": 32 },
         "accentColor": { "type": "string", "maxLength": 32 },
         "announcementEn": { "type": "string", "maxLength": 260 },
@@ -116,6 +127,7 @@
         "shipping": { "type": "object" },
         "payments": { "type": "object" },
         "social": { "type": "object" },
+        "facebookAutoPost": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["brandName", "defaultLanguage", "updatedAt"]
@@ -149,6 +161,7 @@
         "phone": { "type": "string", "maxLength": 32 },
         "email": { "type": "string", "maxLength": 160 },
         "district": { "type": "string", "maxLength": 80 },
+        "thana": { "type": "string", "maxLength": 80 },
         "address": { "type": "string", "maxLength": 500 },
         "note": { "type": "string", "maxLength": 400 },
         "items": { "type": "array" },
@@ -158,9 +171,11 @@
         "couponCode": { "type": "string", "maxLength": 40 },
         "total": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["cod", "bkash", "nagad", "rocket", "bank"] },
+        "paymentAccountNumber": { "type": "string", "maxLength": 120 },
+        "paymentAccountType": { "type": "string", "maxLength": 80 },
         "trxId": { "type": "string", "maxLength": 100 },
         "paymentVerified": { "type": "boolean" },
-        "status": { "type": "string", "enum": ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "packed", "processing", "shipped", "delivered", "cancelled"] },
         "consignmentId": { "type": "string", "maxLength": 80 },
         "trackingCode": { "type": "string", "maxLength": 80 },
         "courierStatus": { "type": "string", "maxLength": 80 },
@@ -175,7 +190,7 @@
       "type": "object",
       "properties": {
         "orderId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
-        "status": { "type": "string", "enum": ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"] },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "packed", "processing", "shipped", "delivered", "cancelled"] },
         "courierName": { "type": "string", "maxLength": 64 },
         "trackingCode": { "type": "string", "maxLength": 80 },
         "consignmentId": { "type": "string", "maxLength": 80 },
@@ -321,6 +336,10 @@
     "/admins/{uid}": {
       "schema": { "$ref": "#/entities/AdminUser" },
       "description": "Authorized admin accounts."
+    },
+    "/admin_emails/{emailId}": {
+      "schema": { "$ref": "#/entities/AdminEmail" },
+      "description": "Authorized admin Google emails for multi-device access."
     },
     "/products/{productId}": {
       "schema": { "$ref": "#/entities/Product" },

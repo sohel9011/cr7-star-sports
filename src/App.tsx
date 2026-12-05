@@ -35,9 +35,9 @@ import { SafeImage } from './components/SafeImage';
 import { CatalogSnapshot, getDefaultSnapshot, loadZeroReadCatalog } from './lib/catalogSync';
 import {
   auth,
-  BOOTSTRAPPED_ADMIN_EMAIL,
   db,
   googleProvider,
+  isBootstrappedAdminEmail,
   handleFirestoreError,
   OperationType,
   sanitizeId,
@@ -221,11 +221,17 @@ export default function App() {
       }
 
       // Check Admin RBAC
-      let admin = fbUser.emailVerified && fbUser.email === BOOTSTRAPPED_ADMIN_EMAIL;
-      if (!admin) {
+      let admin = fbUser.emailVerified && isBootstrappedAdminEmail(fbUser.email);
+      if (!admin && fbUser.emailVerified) {
         try {
-          const admDoc = await getDoc(doc(db, 'admins', fbUser.uid));
-          admin = admDoc.exists();
+          const emailLower = (fbUser.email || '').trim().toLowerCase();
+          const [admDoc, emailDoc] = await Promise.allSettled([
+            getDoc(doc(db, 'admins', fbUser.uid)),
+            emailLower ? getDoc(doc(db, 'admin_emails', emailLower)) : Promise.resolve(null),
+          ]);
+          admin =
+            (admDoc.status === 'fulfilled' && admDoc.value.exists()) ||
+            (emailDoc.status === 'fulfilled' && Boolean(emailDoc.value?.exists()));
         } catch {
           admin = false;
         }

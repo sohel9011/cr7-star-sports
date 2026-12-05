@@ -22,7 +22,7 @@ fs.mkdirSync(DATA_DIR, { recursive: true });
 fs.mkdirSync(PUBLIC_DIR, { recursive: true });
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
-const BOOTSTRAPPED_ADMIN_EMAIL = 'sohel901190@gmail.com';
+const BOOTSTRAPPED_ADMIN_EMAILS = new Set(['sohel901170@gmail.com', 'sohel901190@gmail.com']);
 
 interface AdminAuthRecord {
   salt: string;
@@ -62,16 +62,24 @@ function loadInitialCatalogFromDisk(): CatalogCachePayload | null {
 
 ramCatalogCache = loadInitialCatalogFromDisk();
 
-function readFirebaseApiKey(): string {
+function readFirebaseClientConfig(): { apiKey: string; projectId: string; firestoreDatabaseId: string } {
   try {
     if (fs.existsSync(FIREBASE_CONFIG_FILE)) {
-      const cfg = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_FILE, 'utf-8')) as { apiKey?: string };
-      return cfg.apiKey || '';
+      const cfg = JSON.parse(fs.readFileSync(FIREBASE_CONFIG_FILE, 'utf-8')) as {
+        apiKey?: string;
+        projectId?: string;
+        firestoreDatabaseId?: string;
+      };
+      return {
+        apiKey: cfg.apiKey || '',
+        projectId: cfg.projectId || '',
+        firestoreDatabaseId: cfg.firestoreDatabaseId || '(default)',
+      };
     }
   } catch {
     // ignore
   }
-  return '';
+  return { apiKey: '', projectId: '', firestoreDatabaseId: '(default)' };
 }
 
 function hashPasscode(passcode: string, saltHex?: string): { salt: string; hash: string } {
@@ -540,7 +548,8 @@ async function startServer() {
       res.status(400).json({ error: 'Firebase ID token is required.' });
       return;
     }
-    const apiKey = readFirebaseApiKey();
+    const fbCfg = readFirebaseClientConfig();
+    const apiKey = fbCfg.apiKey;
     if (!apiKey) {
       res.status(500).json({ error: 'Firebase configuration missing on server.' });
       return;
@@ -566,15 +575,37 @@ async function startServer() {
         res.status(403).json({ error: 'Verified email required for admin session.' });
         return;
       }
-      // Allow bootstrapped admin or UID listed in extraAdminEmails cache if synced
-      const allowedEmails = new Set<string>([BOOTSTRAPPED_ADMIN_EMAIL]);
+      const emailLower = user.email.toLowerCase();
+      // Allow bootstrapped admins, cached adminEmails, or Firestore admin_emails/{emailLower} / admins/{uid}
+      const allowedEmails = new Set<string>(BOOTSTRAPPED_ADMIN_EMAILS);
       const extraAdmins = (ramCatalogCache?.config as { adminEmails?: unknown } | null)?.adminEmails;
       if (Array.isArray(extraAdmins)) {
         for (const em of extraAdmins) {
           if (typeof em === 'string' && em.trim()) allowedEmails.add(em.trim().toLowerCase());
         }
       }
-      if (!allowedEmails.has(user.email.toLowerCase())) {
+      let authorized = allowedEmails.has(emailLower);
+      if (!authorized && fbCfg.projectId) {
+        try {
+          const fsBase = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbCfg.projectId)}/databases/${encodeURIComponent(fbCfg.firestoreDatabaseId)}/documents`;
+          const [emailDocRes, uidDocRes] = await Promise.all([
+            fetch(`${fsBase}/admin_emails/${encodeURIComponent(emailLower)}`, {
+              headers: { Authorization: `Bearer ${idToken}` },
+            }),
+            user.localId
+              ? fetch(`${fsBase}/admins/${encodeURIComponent(user.localId)}`, {
+                  headers: { Authorization: `Bearer ${idToken}` },
+                })
+              : Promise.resolve(null),
+          ]);
+          if (emailDocRes.ok || (uidDocRes && uidDocRes.ok)) {
+            authorized = true;
+          }
+        } catch {
+          // ignore Firestore REST fallback errors
+        }
+      }
+      if (!authorized) {
         res.status(403).json({ error: 'User is not authorized as an admin.' });
         return;
       }

@@ -4,8 +4,8 @@ const nowIso = '2026-12-05T00:00:00.000Z';
 
 export const DEFAULT_STORE_CONFIG: StoreConfig = {
   brandName: 'CR7 STAR SPORTS',
-  logoUrl: 'https://imgur.com/bpE9uJe.png',
-  faviconUrl: 'https://imgur.com/bpE9uJe.png',
+  logoUrl: '/assets/cr7-logo.png',
+  faviconUrl: '/assets/cr7-logo.png',
   primaryColor: '#111827',
   accentColor: '#C81E1E',
   announcementEn: 'Free delivery across Bangladesh on orders above ৳2,500 · Steadfast Express 48h Dispatch',

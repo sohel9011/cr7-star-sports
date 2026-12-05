@@ -1150,7 +1150,7 @@ export const AdminSecurityTab: React.FC<AdminSecurityTabProps> = ({
         </form>
         <div className="space-y-2">
           <div className="p-2.5 rounded-lg bg-gray-50 border border-gray-200 text-xs flex justify-between">
-            <span>sohel901190@gmail.com (Primary Owner)</span>
+            <span>sohel901170@gmail.com, sohel901190@gmail.com (Primary Owners)</span>
             <span className="text-emerald-700 font-semibold">Bootstrapped</span>
           </div>
           {admins.map((a) => (
