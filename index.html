@@ -1955,19 +1955,58 @@
         border-left: 4px solid var(--accent);
       }
 
-      @media print {
-        body * {
-          visibility: hidden !important;
+      #invoice-print-area {
+        display: none;
+      }
+
+      .order-detail-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 16px;
+        margin-bottom: 18px;
+      }
+
+      @media (min-width: 820px) {
+        .order-detail-grid {
+          grid-template-columns: 1fr 1fr;
         }
-        #invoice-print-area,
-        #invoice-print-area * {
-          visibility: visible !important;
+      }
+
+      .order-item-card {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 12px;
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        background: var(--bg);
+      }
+
+      .order-item-thumb {
+        width: 72px;
+        height: 86px;
+        border-radius: 9px;
+        overflow: hidden;
+        flex-shrink: 0;
+        background: var(--surface-alt);
+        border: 1px solid var(--border);
+      }
+
+      @media print {
+        body > *:not(#invoice-print-area) {
+          display: none !important;
         }
         #invoice-print-area {
-          position: fixed;
-          inset: 0;
-          background: #ffffff;
-          padding: 24px;
+          display: block !important;
+          position: static !important;
+          width: 100% !important;
+          background: #ffffff !important;
+          color: #111827 !important;
+          padding: 18px !important;
+          font-family: 'Plus Jakarta Sans', 'Hind Siliguri', sans-serif !important;
+        }
+        #invoice-print-area * {
+          visibility: visible !important;
         }
       }
     </style>
@@ -2054,7 +2093,8 @@
     <div id="account-modal" class="modal-backdrop hidden"></div>
     <div id="admin-login-modal" class="modal-backdrop hidden"></div>
     <div id="admin-dashboard-modal" class="admin-fullscreen hidden"></div>
-    <div id="invoice-print-area" class="hidden"></div>
+    <div id="admin-order-detail-page" class="admin-fullscreen hidden" style="z-index: 88;"></div>
+    <div id="invoice-print-area"></div>
     <div id="floating-social-dock" class="floating-social-dock"></div>
     <div id="toast-container" class="toast-container"></div>
     <script>
@@ -2081,6 +2121,7 @@
         const LOCAL_ORDERS_KEY = 'cr7_local_orders_v1';
         const LOCAL_COUPONS_KEY = 'cr7_local_coupons_v1';
         const LOCAL_PASSCODE_KEY = 'cr7_admin_passcode_v1';
+        const LOCAL_QUESTIONS_KEY = 'cr7_questions_v1';
 
         const BD_DISTRICTS = [
           { en: 'Dhaka', bn: 'ঢাকা', isDhaka: true },
@@ -2540,9 +2581,13 @@
           adminTab: 'overview',
           adminDrawerOpen: false,
           adminOrders: safeJsonParse(LOCAL_ORDERS_KEY, []),
+          adminOrderFilter: 'all',
+          adminOrderSearch: '',
+          selectedOrderId: null,
           adminCoupons: safeJsonParse(LOCAL_COUPONS_KEY, DEFAULT_COUPONS),
           adminSubscribers: [],
-          adminQuestions: [],
+          adminQuestions: safeJsonParse(LOCAL_QUESTIONS_KEY, []),
+          adminQuestionFilter: 'all',
           adminReviews: [],
           editingProductId: null,
           productFormDraft: null,
@@ -3253,6 +3298,25 @@
                     <button type="submit" class="btn-primary" style="width:fit-content;">${isBn ? 'রিভিউ সাবমিট করুন' : 'Submit Review'}</button>
                   </form>
                 </div>
+
+                <div class="admin-card" style="margin-top:20px;" id="ask-question-section">
+                  <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+                    <div>
+                      <h3 style="font-size:16px;font-weight:700;">❓ ${isBn ? 'আমাদের কাছে কোনো প্রশ্ন আছে? সরাসরি জিজ্ঞাসা করুন' : 'Have a Question? Ask Us Directly'}</h3>
+                      <p style="font-size:12px;color:var(--muted);margin-top:2px;">${isBn ? 'পণ্যের সাইজ, কাপড়, ডেলিভারি বা যেকোনো বিষয়ে প্রশ্ন করলে অ্যাডমিন সরাসরি উত্তর দেবেন' : 'Ask about sizing, fabric, or delivery and our admin will reply'}</p>
+                    </div>
+                  </div>
+                  <form id="home-qa-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;">
+                    <select id="home-qa-product" class="input-control">
+                      <option value="general">${isBn ? 'সাধারণ জিজ্ঞাসা (স্টোর / ডেলিভারি)' : 'General Store / Delivery Question'}</option>
+                      ${allProducts.map((p) => `<option value="${escHtml(p.id)}">${escHtml(isBn ? p.nameBn : p.nameEn)}</option>`).join('')}
+                    </select>
+                    <input id="home-qa-name" class="input-control" placeholder="${isBn ? 'আপনার নাম *' : 'Your Name *'}" required />
+                    <input id="home-qa-phone" class="input-control" placeholder="${isBn ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'Phone Number (Optional)'}" />
+                    <input id="home-qa-question" class="input-control" placeholder="${isBn ? 'আপনার প্রশ্নটি বিস্তারিত লিখুন... *' : 'Write your question here... *'}" required style="grid-column:1/-1;" />
+                    <button type="submit" class="btn-accent" style="width:fit-content;">❓ ${isBn ? 'প্রশ্ন পাঠান' : 'Send Question'}</button>
+                  </form>
+                </div>
               </section>
             `;
           }
@@ -3409,6 +3473,28 @@
               rating,
               comment,
             });
+            e.target.reset();
+          });
+
+          // Home Customer Question Form
+          document.getElementById('home-qa-form')?.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const prodId = document.getElementById('home-qa-product')?.value || 'general';
+            const authorName = (document.getElementById('home-qa-name')?.value || '').trim();
+            const customerPhone = (document.getElementById('home-qa-phone')?.value || '').trim();
+            const question = (document.getElementById('home-qa-question')?.value || '').trim();
+            const prod = state.snapshot.products.find((p) => p.id === prodId);
+            const productName =
+              prodId === 'general'
+                ? state.lang === 'bn'
+                  ? 'সাধারণ জিজ্ঞাসা'
+                  : 'General Question'
+                : prod
+                  ? state.lang === 'bn'
+                    ? prod.nameBn
+                    : prod.nameEn
+                  : 'Product';
+            await submitCustomerQuestionRecord({ productId: prodId, productName, authorName, customerPhone, question });
             e.target.reset();
           });
 
@@ -3640,34 +3726,51 @@
 
           // Render immediately so there is zero flash of storefront
           state.pdpAllReviews = (state.snapshot.reviews || []).filter((r) => r.productId === p.id && r.approved !== false);
-          state.pdpQuestions = [];
+          state.pdpQuestions = (safeJsonParse(LOCAL_QUESTIONS_KEY, []) || []).filter((q) => q.productId === p.id);
           renderPdpModal();
           document.getElementById('pdp-modal').classList.remove('hidden');
           window.scrollTo(0, 0);
 
-          // Load live reviews & Q&A in background
+          // Load live reviews & Q&A in background from backend + Firestore
+          let serverQuestions = [];
+          try {
+            const qRes = await fetch(`/api/questions?productId=${encodeURIComponent(p.id)}`);
+            if (qRes.ok && (qRes.headers.get('content-type') || '').includes('application/json')) {
+              const qJson = await qRes.json();
+              if (Array.isArray(qJson.questions)) serverQuestions = qJson.questions;
+            }
+          } catch {}
+
+          let fbReviews = [];
+          let fbQuestions = [];
           if (state.fb) {
             try {
               const { fsMod, db } = state.fb;
-              const [rSnap, qSnap] = await Promise.all([
+              const [rRes, qRes] = await Promise.allSettled([
                 fsMod.getDocs(fsMod.query(fsMod.collection(db, 'reviews'), fsMod.where('productId', '==', p.id), fsMod.where('approved', '==', true))),
                 fsMod.getDocs(fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.where('productId', '==', p.id))),
               ]);
-              if (state.activePdp && state.activePdp.id === p.id) {
-                let changed = false;
-                if (!rSnap.empty) {
-                  state.pdpAllReviews = rSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-                  changed = true;
-                }
-                if (!qSnap.empty) {
-                  state.pdpQuestions = qSnap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-                  changed = true;
-                }
-                if (changed) renderPdpModal();
+              if (rRes.status === 'fulfilled' && !rRes.value.empty) {
+                fbReviews = rRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
               }
-            } catch {
-              // keep snapshot reviews
+              if (qRes.status === 'fulfilled' && !qRes.value.empty) {
+                fbQuestions = qRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              }
+            } catch {}
+          }
+
+          if (state.activePdp && state.activePdp.id === p.id) {
+            let changed = false;
+            if (fbReviews.length > 0) {
+              state.pdpAllReviews = fbReviews;
+              changed = true;
             }
+            const mergedQ = mergeQuestionsLists(serverQuestions, fbQuestions, state.pdpQuestions).filter((q) => q.productId === p.id);
+            if (mergedQ.length !== state.pdpQuestions.length || JSON.stringify(mergedQ) !== JSON.stringify(state.pdpQuestions)) {
+              state.pdpQuestions = mergedQ;
+              changed = true;
+            }
+            if (changed) renderPdpModal();
           }
         }
 
@@ -3924,8 +4027,12 @@
                           ? state.pdpQuestions
                               .map(
                                 (q) => `<div style="border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12px;">
+                                    <div style="display:flex;justify-content:space-between;gap:8px;font-size:11px;color:var(--muted);margin-bottom:3px;">
+                                      <strong>${escHtml(q.authorName || (isBn ? 'ক্রেতা' : 'Customer'))}</strong>
+                                      <span>${q.answer ? (isBn ? '✓ উত্তর দেওয়া হয়েছে' : '✓ Answered') : (isBn ? 'অপেক্ষমাণ' : 'Pending')}</span>
+                                    </div>
                                     <strong>Q: ${escHtml(q.question)}</strong>
-                                    ${q.answer ? `<p style="color:#065f46;margin-top:4px;">A: ${escHtml(q.answer)}</p>` : `<p style="color:var(--muted);margin-top:4px;">${isBn ? 'উত্তর শীঘ্রই দেওয়া হবে।' : 'Awaiting reply.'}</p>`}
+                                    ${q.answer ? `<p style="color:#065f46;margin-top:4px;font-weight:600;">A: ${escHtml(q.answer)}</p>` : `<p style="color:var(--muted);margin-top:4px;">${isBn ? 'উত্তর শীঘ্রই দেওয়া হবে।' : 'Awaiting reply.'}</p>`}
                                   </div>`
                               )
                               .join('')
@@ -3934,7 +4041,8 @@
                     </div>
                     <form id="pdp-qa-form" class="admin-card" style="padding:12px;">
                       <strong style="font-size:13px;display:block;margin-bottom:8px;">${isBn ? 'পণ্য সম্পর্কে জিজ্ঞাসা করুন' : 'Ask a Question'}</strong>
-                      <input id="pdp-qa-name" class="input-control" style="margin-bottom:8px;" placeholder="${isBn ? 'আপনার নাম' : 'Your Name'}" required />
+                      <input id="pdp-qa-name" class="input-control" style="margin-bottom:8px;" placeholder="${isBn ? 'আপনার নাম *' : 'Your Name *'}" required />
+                      <input id="pdp-qa-phone" class="input-control" style="margin-bottom:8px;" placeholder="${isBn ? 'মোবাইল নম্বর (ঐচ্ছিক)' : 'Phone Number (Optional)'}" />
                       <textarea id="pdp-qa-text" class="input-control" rows="2" placeholder="${isBn ? 'আপনার প্রশ্ন লিখুন...' : 'Ask about sizing, fabric, delivery...'}" required></textarea>
                       <button type="submit" class="btn-outline" style="margin-top:8px;width:100%;font-size:12px;">${isBn ? 'প্রশ্ন পাঠান' : 'Submit Question'}</button>
                     </form>
@@ -4080,27 +4188,113 @@
 
           document.getElementById('pdp-qa-form').onsubmit = async (e) => {
             e.preventDefault();
-            const qRec = {
-              id: 'qa_' + Date.now(),
+            const qRec = await submitCustomerQuestionRecord({
               productId: p.id,
               productName: isBn ? p.nameBn : p.nameEn,
-              authorName: document.getElementById('pdp-qa-name').value.trim(),
-              question: document.getElementById('pdp-qa-text').value.trim(),
-              answer: '',
-              createdAt: new Date().toISOString(),
-            };
-            state.pdpQuestions.unshift(qRec);
-            if (state.fb) {
-              try {
-                const { fsMod, db } = state.fb;
-                await fsMod.setDoc(fsMod.doc(db, 'product_questions', qRec.id), Object.assign({}, qRec, { createdAt: fsMod.serverTimestamp() }));
-              } catch {
-                // saved locally
-              }
+              authorName: (document.getElementById('pdp-qa-name')?.value || '').trim(),
+              customerPhone: (document.getElementById('pdp-qa-phone')?.value || '').trim(),
+              question: (document.getElementById('pdp-qa-text')?.value || '').trim(),
+            });
+            if (qRec) {
+              state.pdpQuestions = mergeQuestionsLists([qRec], state.pdpQuestions).filter((x) => x.productId === p.id);
+              renderPdpModal();
             }
-            showToast(isBn ? 'আপনার প্রশ্ন পাঠানো হয়েছে!' : 'Question submitted!');
-            renderPdpModal();
           };
+        }
+
+        function normalizeQuestionTimestamp(val) {
+          if (!val) return new Date().toISOString();
+          if (typeof val === 'string') return val;
+          if (typeof val.toDate === 'function') return val.toDate().toISOString();
+          if (typeof val.seconds === 'number') return new Date(val.seconds * 1000).toISOString();
+          return new Date().toISOString();
+        }
+
+        function mergeQuestionsLists(...lists) {
+          const map = new Map();
+          lists.flat().forEach((raw) => {
+            if (!raw || !raw.id) return;
+            const item = {
+              id: String(raw.id),
+              productId: String(raw.productId || 'general'),
+              productName: String(raw.productName || 'সাধারণ জিজ্ঞাসা'),
+              userId: String(raw.userId || 'guest'),
+              authorName: String(raw.authorName || 'Customer'),
+              customerPhone: raw.customerPhone ? String(raw.customerPhone) : '',
+              question: String(raw.question || ''),
+              answer: String(raw.answer || ''),
+              status: raw.answer ? 'answered' : (raw.status === 'answered' ? 'answered' : 'pending'),
+              createdAt: normalizeQuestionTimestamp(raw.createdAt),
+              updatedAt: normalizeQuestionTimestamp(raw.updatedAt || raw.createdAt),
+            };
+            const prev = map.get(item.id);
+            if (!prev) {
+              map.set(item.id, item);
+            } else {
+              const chosen =
+                (item.answer && !prev.answer) || (item.updatedAt > prev.updatedAt)
+                  ? Object.assign({}, prev, item, { customerPhone: item.customerPhone || prev.customerPhone })
+                  : Object.assign({}, item, prev, { customerPhone: prev.customerPhone || item.customerPhone });
+              map.set(item.id, chosen);
+            }
+          });
+          return Array.from(map.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        }
+
+        async function submitCustomerQuestionRecord({ productId, productName, authorName, customerPhone, question }) {
+          const isBn = state.lang === 'bn';
+          if (!authorName || authorName.length < 1 || !question || question.length < 2) {
+            showToast(isBn ? 'অনুগ্রহ করে নাম ও প্রশ্ন লিখুন।' : 'Please enter your name and question.');
+            return null;
+          }
+          const nowIso = new Date().toISOString();
+          const qRec = {
+            id: 'qa_' + Date.now(),
+            productId: String(productId || 'general'),
+            productName: String(productName || (isBn ? 'সাধারণ জিজ্ঞাসা' : 'General Question')),
+            userId: state.user ? state.user.uid : 'guest',
+            authorName,
+            customerPhone: customerPhone || '',
+            question,
+            answer: '',
+            status: 'pending',
+            createdAt: nowIso,
+            updatedAt: nowIso,
+          };
+
+          state.adminQuestions = mergeQuestionsLists([qRec], state.adminQuestions, safeJsonParse(LOCAL_QUESTIONS_KEY, []));
+          saveJson(LOCAL_QUESTIONS_KEY, state.adminQuestions);
+
+          // Persist to backend Express server (works across all browsers & Passcode Admin login)
+          try {
+            await fetch('/api/questions', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(qRec),
+            });
+          } catch {}
+
+          // Persist public fields to Firestore product_questions (no PII phone stored in public doc)
+          if (state.fb) {
+            try {
+              const { fsMod, db } = state.fb;
+              await fsMod.setDoc(fsMod.doc(db, 'product_questions', qRec.id), {
+                id: qRec.id,
+                productId: qRec.productId,
+                productName: qRec.productName,
+                userId: qRec.userId,
+                authorName: qRec.authorName,
+                question: qRec.question,
+                answer: '',
+                status: 'pending',
+                createdAt: fsMod.serverTimestamp(),
+                updatedAt: fsMod.serverTimestamp(),
+              });
+            } catch {}
+          }
+
+          showToast(isBn ? 'আপনার প্রশ্ন অ্যাডমিনের কাছে পাঠানো হয়েছে!' : 'Your question has been sent to the admin!');
+          return qRec;
         }
 
         async function submitReviewRecord({ productId, productName, authorName, rating, comment }) {
@@ -4505,19 +4699,25 @@
             const discountAmount = computeCouponDiscount(state.appliedCoupon, subtotal);
             const grandTotal = Math.max(0, subtotal - discountAmount + deliveryCharge);
             const orderId = 'CR7-' + Date.now().toString().slice(-6) + Math.floor(10 + Math.random() * 89);
+            const payMethodCfg = pay[paymentMethod] || {};
+            const nowIso = new Date().toISOString();
 
             const orderObj = {
               id: orderId,
               orderId,
               userId: state.user ? state.user.uid : 'guest',
-              customerEmail: state.user ? state.user.email : '',
+              isGuest: !state.user,
+              customerEmail: state.user ? state.user.email || '' : '',
               customerName: name,
               customerPhone: phone,
               district,
               address,
               note,
               paymentMethod,
+              paymentAccountNumber: payMethodCfg.accountNumber || '',
+              paymentAccountType: payMethodCfg.accountType || '',
               trxId,
+              paymentVerified: false,
               couponCode: state.appliedCoupon ? state.appliedCoupon.code : '',
               discountAmount,
               subtotal,
@@ -4525,6 +4725,7 @@
               totalAmount: grandTotal,
               status: 'pending',
               courierStatus: 'not_dispatched',
+              consignmentId: '',
               trackingCode: '',
               items: state.cart.map((c) => ({
                 productId: c.productId,
@@ -4537,23 +4738,11 @@
                 unitPrice: c.appliedUnitPrice || c.unitPrice,
                 image: c.image,
               })),
-              createdAt: new Date().toISOString(),
+              createdAt: nowIso,
+              updatedAt: nowIso,
             };
 
-            if (state.fb) {
-              try {
-                const { fsMod, db } = state.fb;
-                const fsPayload = Object.assign({}, orderObj, { createdAt: fsMod.serverTimestamp(), updatedAt: fsMod.serverTimestamp() });
-                await fsMod.setDoc(fsMod.doc(db, 'orders', orderId), fsPayload);
-                if (state.user) {
-                  await fsMod.setDoc(fsMod.doc(db, 'customer_orders', orderId), fsPayload);
-                }
-              } catch {
-                // saved locally too
-              }
-            }
-
-            // Auto-dispatch if enabled
+            // Auto-dispatch if enabled (runs first so tracking code is persisted everywhere)
             if (cfg.shipping?.autoDispatch) {
               try {
                 const res = await fetch('/api/orders/auto-dispatch', {
@@ -4571,15 +4760,82 @@
                 });
                 const dData = await res.json().catch(() => null);
                 if (dData?.consignment?.tracking_code) {
-                  orderObj.trackingCode = dData.consignment.tracking_code;
-                  orderObj.courierStatus = dData.consignment.status || 'in_review';
+                  orderObj.trackingCode = String(dData.consignment.tracking_code);
+                  orderObj.consignmentId = String(dData.consignment.consignment_id || '');
+                  orderObj.courierStatus = String(dData.consignment.status || 'in_review');
                 }
               } catch {
                 // ignore auto-dispatch network fail
               }
             }
 
-            state.adminOrders.unshift(orderObj);
+            // Persist order to Express server (reliable cross-session Admin visibility)
+            try {
+              if (window.location.protocol.startsWith('http')) {
+                await fetch('/api/orders', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify(orderObj),
+                });
+              }
+            } catch {
+              // ignore static host failure
+            }
+
+            // Persist order + non-PII tracking atomically to Firestore when online
+            if (state.fb) {
+              try {
+                const { fsMod, db } = state.fb;
+                const batch = fsMod.writeBatch(db);
+                const ts = fsMod.serverTimestamp();
+                const fsOrderPayload = {
+                  orderId,
+                  userId: orderObj.userId,
+                  isGuest: orderObj.isGuest,
+                  customerName: name,
+                  phone,
+                  email: orderObj.customerEmail,
+                  district,
+                  address,
+                  note,
+                  items: orderObj.items,
+                  subtotal,
+                  deliveryCharge,
+                  discount: discountAmount,
+                  couponCode: orderObj.couponCode,
+                  total: grandTotal,
+                  paymentMethod,
+                  trxId,
+                  paymentVerified: false,
+                  status: 'pending',
+                  consignmentId: '',
+                  trackingCode: '',
+                  courierStatus: orderObj.courierStatus,
+                  createdAt: ts,
+                  updatedAt: ts,
+                };
+                const fsTrackPayload = {
+                  orderId,
+                  status: 'pending',
+                  courierName: 'Steadfast Courier',
+                  trackingCode: orderObj.trackingCode || '',
+                  consignmentId: orderObj.consignmentId || '',
+                  courierStatus: orderObj.courierStatus,
+                  district,
+                  total: grandTotal,
+                  itemCount: orderObj.items.reduce((s, it) => s + (Number(it.qty) || 1), 0),
+                  createdAt: ts,
+                  updatedAt: ts,
+                };
+                batch.set(fsMod.doc(db, 'orders', orderId), fsOrderPayload);
+                batch.set(fsMod.doc(db, 'order_tracking', orderId), fsTrackPayload);
+                await batch.commit();
+              } catch {
+                // saved locally and on server
+              }
+            }
+
+            state.adminOrders = mergeOrdersLists([orderObj], state.adminOrders);
             saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
             state.cart = [];
             state.appliedCoupon = null;
@@ -4678,11 +4934,26 @@
             resBox.innerHTML = `<p style="font-size:13px;color:var(--muted);">${isBn ? 'অনুসন্ধান করা হচ্ছে...' : 'Searching...'}</p>`;
             let record = state.adminOrders.find((o) => o.orderId === code || o.id === code || o.trackingCode === code);
 
+            if (!record && window.location.protocol.startsWith('http')) {
+              try {
+                const trRes = await fetch(`/api/orders/track/${encodeURIComponent(code)}`);
+                if (trRes.ok && (trRes.headers.get('content-type') || '').includes('application/json')) {
+                  const trJson = await trRes.json();
+                  if (trJson?.tracking) record = normalizeOrderRecord(trJson.tracking);
+                }
+              } catch {}
+            }
+
             if (!record && state.fb) {
               try {
                 const { fsMod, db } = state.fb;
-                const dSnap = await fsMod.getDoc(fsMod.doc(db, 'orders', code));
-                if (dSnap.exists()) record = Object.assign({ id: dSnap.id }, dSnap.data());
+                const tSnap = await fsMod.getDoc(fsMod.doc(db, 'order_tracking', code));
+                if (tSnap.exists()) {
+                  record = normalizeOrderRecord(Object.assign({ id: tSnap.id }, tSnap.data()));
+                } else {
+                  const dSnap = await fsMod.getDoc(fsMod.doc(db, 'orders', code));
+                  if (dSnap.exists()) record = normalizeOrderRecord(Object.assign({ id: dSnap.id }, dSnap.data()));
+                }
               } catch {
                 // ignore
               }
@@ -4722,8 +4993,8 @@
                 </div>
                 ${
                   record
-                    ? `<div>${escHtml(record.customerName)} · ${escHtml(record.district)}</div>
-                       <div style="margin-top:4px;color:var(--muted);">${escHtml(record.address)}</div>
+                    ? `${record.customerName ? `<div>${escHtml(record.customerName)} · ${escHtml(record.district)}</div>` : `<div>${isBn ? 'জেলা:' : 'District:'} ${escHtml(record.district)}</div>`}
+                       ${record.address ? `<div style="margin-top:4px;color:var(--muted);">${escHtml(record.address)}</div>` : ''}
                        <div style="margin-top:8px;font-weight:700;">${isBn ? 'মোট:' : 'Total:'} ${formatBDT(record.totalAmount)}</div>
                        ${record.trackingCode ? `<div style="margin-top:4px;" class="font-mono">Steadfast Code: <strong>${escHtml(record.trackingCode)}</strong></div>` : ''}`
                     : ''
@@ -5000,6 +5271,19 @@
               // static host fallback
             }
             if (serverOk || pass === localSaved) {
+              if (!state.adminToken && pass.length >= 6) {
+                try {
+                  const cr = await fetch('/api/admin/claim-passcode', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ passcode: pass }),
+                  });
+                  if (cr.ok) {
+                    const cd = await cr.json();
+                    if (cd?.token) state.adminToken = cd.token;
+                  }
+                } catch {}
+              }
               state.adminAuthed = true;
               modal.classList.add('hidden');
               openAdminDashboard();
@@ -5047,26 +5331,59 @@
         }
 
         async function refreshAdminDataFromFirestore() {
-          if (!state.fb) return;
-          const { fsMod, db } = state.fb;
+          // 1. Fetch customer questions & orders from Express backend
+          let serverQuestions = [];
+          let serverOrders = [];
           try {
-            const [ordS, cpnS, revS, qaS, subS] = await Promise.all([
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'orders'), fsMod.limit(100))),
-              fsMod.getDocs(fsMod.collection(db, 'coupons')),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'reviews'), fsMod.limit(100))),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(100))),
-              fsMod.getDocs(fsMod.query(fsMod.collection(db, 'newsletter_subscribers'), fsMod.limit(200))),
-            ]);
-            if (!ordS.empty) state.adminOrders = ordS.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-            if (!cpnS.empty) state.adminCoupons = cpnS.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-            if (!revS.empty) state.adminReviews = revS.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-            else state.adminReviews = state.snapshot.reviews.slice();
-            if (!qaS.empty) state.adminQuestions = qaS.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-            if (!subS.empty) state.adminSubscribers = subS.docs.map((d) => Object.assign({ id: d.id }, d.data()));
-          } catch {
-            // keep local state if unauthenticated on Firestore
-            if (state.adminReviews.length === 0) state.adminReviews = state.snapshot.reviews.slice();
+            const hdrs = state.adminToken ? { Authorization: `Bearer ${state.adminToken}` } : {};
+            const qResp = await fetch(state.adminToken ? '/api/admin/questions' : '/api/questions', { headers: hdrs });
+            if (qResp.ok && (qResp.headers.get('content-type') || '').includes('application/json')) {
+              const qData = await qResp.json();
+              if (Array.isArray(qData.questions)) serverQuestions = qData.questions;
+            }
+          } catch {}
+
+          if (state.adminToken) {
+            try {
+              const oResp = await fetch('/api/admin/orders', { headers: { Authorization: `Bearer ${state.adminToken}` } });
+              if (oResp.ok && (oResp.headers.get('content-type') || '').includes('application/json')) {
+                const oData = await oResp.json();
+                if (Array.isArray(oData.orders)) serverOrders = oData.orders;
+              }
+            } catch {}
           }
+
+          // 2. Fetch Firestore collections independently with Promise.allSettled so one denied collection never blocks Q&A/Orders
+          let fbQuestions = [];
+          let fbOrders = [];
+          if (state.fb) {
+            const { fsMod, db } = state.fb;
+            try {
+              const [ordRes, cpnRes, revRes, qaRes, subRes] = await Promise.allSettled([
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'orders'), fsMod.limit(100))),
+                fsMod.getDocs(fsMod.collection(db, 'coupons')),
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'reviews'), fsMod.limit(100))),
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(100))),
+                fsMod.getDocs(fsMod.query(fsMod.collection(db, 'newsletter'), fsMod.limit(200))),
+              ]);
+              if (ordRes.status === 'fulfilled' && !ordRes.value.empty) fbOrders = ordRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (cpnRes.status === 'fulfilled' && !cpnRes.value.empty) state.adminCoupons = cpnRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (revRes.status === 'fulfilled' && !revRes.value.empty) state.adminReviews = revRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              else if (state.adminReviews.length === 0) state.adminReviews = state.snapshot.reviews.slice();
+              if (qaRes.status === 'fulfilled' && !qaRes.value.empty) fbQuestions = qaRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+              if (subRes.status === 'fulfilled' && !subRes.value.empty) state.adminSubscribers = subRes.value.docs.map((d) => Object.assign({ id: d.id }, d.data()));
+            } catch {
+              if (state.adminReviews.length === 0) state.adminReviews = state.snapshot.reviews.slice();
+            }
+          } else if (state.adminReviews.length === 0) {
+            state.adminReviews = state.snapshot.reviews.slice();
+          }
+
+          state.adminOrders = mergeOrdersLists(serverOrders, fbOrders, state.adminOrders, safeJsonParse(LOCAL_ORDERS_KEY, []));
+          saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
+
+          state.adminQuestions = mergeQuestionsLists(serverQuestions, fbQuestions, state.adminQuestions, safeJsonParse(LOCAL_QUESTIONS_KEY, []));
+          saveJson(LOCAL_QUESTIONS_KEY, state.adminQuestions);
         }
 
         async function saveSnapshotToCloudAndLocal() {
@@ -5105,6 +5422,7 @@
           const savedMainScroll = opts.resetScroll ? 0 : (prevMainEl ? prevMainEl.scrollTop : 0);
           const savedWrapScroll = opts.resetScroll ? 0 : wrap.scrollTop;
 
+          const pendingQCount = (state.adminQuestions || []).filter((q) => !q.answer).length;
           const tabs = [
             { id: 'overview', label: isBn ? '📊 ওভারভিউ' : '📊 Overview' },
             { id: 'orders', label: isBn ? '📦 অর্ডার ও Steadfast' : '📦 Orders & Steadfast' },
@@ -5113,7 +5431,12 @@
             { id: 'banners', label: isBn ? '🖼️ হিরো ব্যানার' : '🖼️ Hero Banners' },
             { id: 'coupons', label: isBn ? '🎟️ কুপন কোড' : '🎟️ Coupons' },
             { id: 'reviews', label: isBn ? '⭐ রিভিউ মডারেটর' : '⭐ Reviews' },
-            { id: 'questions', label: isBn ? '❓ প্রশ্ন ও উত্তর' : '❓ Q&A' },
+            {
+              id: 'questions',
+              label: isBn
+                ? `❓ কাস্টমার প্রশ্ন${pendingQCount > 0 ? ` (${pendingQCount} নতুন)` : ''}`
+                : `❓ Customer Q&A${pendingQCount > 0 ? ` (${pendingQCount})` : ''}`,
+            },
             { id: 'social', label: isBn ? '📱 সোশ্যাল পোস্ট' : '📱 Social Feed' },
             { id: 'newsletter', label: isBn ? '📧 নিউজলেটার' : '📧 Subscribers' },
             { id: 'customers', label: isBn ? '👥 কাস্টমার' : '👥 Customers' },
@@ -5132,7 +5455,10 @@
           wrap.innerHTML = `
             <div class="modal-header" style="background:#0f172a;color:#fff;border-bottom:1px solid rgba(255,255,255,0.12);">
               <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-                <button type="button" id="adm-menu-toggle" class="icon-btn" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff;flex-shrink:0;" aria-label="Menu" title="${isBn ? 'মেনু খুলুন' : 'Open Menu'}">☰</button>
+                <button type="button" id="adm-menu-toggle" class="icon-btn" style="position:relative;background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff;flex-shrink:0;" aria-label="Menu" title="${isBn ? 'মেনু খুলুন' : 'Open Menu'}">
+                  ☰
+                  ${pendingQCount > 0 ? `<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:999px;background:var(--accent);color:#fff;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;">${pendingQCount}</span>` : ''}
+                </button>
                 <div style="min-width:0;">
                   <strong style="font-size:15px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">⚡ ${escHtml(cfg.brandName)} — Admin</strong>
                   <span style="font-size:11px;color:#94a3b8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(activeTabObj ? activeTabObj.label : '')}</span>
@@ -5208,6 +5534,8 @@
           if (tab === 'overview') {
             const totalRev = orders.filter((o) => o.status !== 'cancelled').reduce((s, o) => s + (Number(o.totalAmount) || 0), 0);
             const lowStock = products.filter((p) => Number(p.stock || 0) <= Number(p.lowStockThreshold || 5));
+            const allQs = state.adminQuestions || [];
+            const pendingQs = allQs.filter((q) => !q.answer);
             return `
               <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">${isBn ? 'বিজনেস ওভারভিউ' : 'Store Overview'}</h2>
               <div class="kpi-grid">
@@ -5216,43 +5544,151 @@
                 <div class="kpi-card"><div style="font-size:12px;color:var(--muted);">Active Products</div><div class="font-mono" style="font-size:22px;font-weight:800;">${products.length}</div></div>
                 <div class="kpi-card"><div style="font-size:12px;color:var(--muted);">Low Stock Alerts</div><div class="font-mono" style="font-size:22px;font-weight:800;color:var(--accent);">${lowStock.length}</div></div>
               </div>
+              <div class="admin-card" style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px;border-left:4px solid ${pendingQs.length > 0 ? 'var(--accent)' : 'var(--success)'};">
+                <div>
+                  <h3 style="font-size:15px;font-weight:700;">❓ ${isBn ? 'কাস্টমার প্রশ্ন ও উত্তর' : 'Customer Questions'}</h3>
+                  <p style="font-size:12px;color:var(--muted);margin-top:2px;">
+                    ${isBn ? `মোট প্রশ্ন: ${allQs.length}টি · উত্তর বাকি: ${pendingQs.length}টি` : `Total Questions: ${allQs.length} · Pending Reply: ${pendingQs.length}`}
+                  </p>
+                </div>
+                <button type="button" id="adm-ov-go-qa" class="btn-primary" style="font-size:12px;padding:8px 14px;">
+                  ${isBn ? 'প্রশ্নগুলো দেখুন ও উত্তর দিন →' : 'View & Reply Questions →'}
+                </button>
+              </div>
               <div class="admin-card">
-                <h3 style="font-size:15px;font-weight:700;margin-bottom:10px;">${isBn ? 'সাম্প্রতিক অর্ডার' : 'Recent Orders'}</h3>
-                ${orders.length === 0 ? `<p style="color:var(--muted);font-size:13px;">No orders yet.</p>` : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>District</th><th>Total</th><th>Status</th></tr></thead><tbody>${orders.slice(0, 8).map((o) => `<tr><td class="font-mono">${escHtml(o.orderId)}</td><td>${escHtml(o.customerName)}<br><small>${escHtml(o.customerPhone)}</small></td><td>${escHtml(o.district)}</td><td class="font-mono">${formatBDT(o.totalAmount)}</td><td><span class="pill-status" style="background:#f3f4f6;">${escHtml(o.status)}</span></td></tr>`).join('')}</tbody></table></div>`}
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap;">
+                  <h3 style="font-size:15px;font-weight:700;">${isBn ? 'সাম্প্রতিক অর্ডার' : 'Recent Orders'}</h3>
+                  <button type="button" id="adm-ov-go-orders" class="btn-outline" style="font-size:12px;padding:6px 12px;">${isBn ? 'সব অর্ডার দেখুন →' : 'View All Orders →'}</button>
+                </div>
+                ${
+                  orders.length === 0
+                    ? `<p style="color:var(--muted);font-size:13px;">${isBn ? 'এখনো কোনো অর্ডার আসেনি।' : 'No orders yet.'}</p>`
+                    : `<div class="table-wrap"><table class="data-table"><thead><tr><th>Order</th><th>Customer</th><th>Payment</th><th>Total</th><th>Status</th><th>Action</th></tr></thead><tbody>${orders
+                        .slice(0, 8)
+                        .map((o) => {
+                          const st = getOrderStatusMeta(o.status, isBn);
+                          const pm = getPaymentMethodMeta(o.paymentMethod, isBn, cfg, o);
+                          return `<tr>
+                            <td class="font-mono"><strong>${escHtml(o.orderId)}</strong>${o.trackingCode ? `<div style="font-size:11px;color:var(--success);">TRK: ${escHtml(o.trackingCode)}</div>` : ''}</td>
+                            <td>${escHtml(o.customerName)}<br><small>${escHtml(o.customerPhone)} · ${escHtml(o.district)}</small></td>
+                            <td><span class="pill-status" style="background:${pm.bg};color:${pm.color};">${escHtml(pm.shortLabel)}</span>${o.trxId ? `<div class="font-mono" style="font-size:11px;margin-top:2px;">${escHtml(o.trxId)}</div>` : ''}</td>
+                            <td class="font-mono"><strong>${formatBDT(o.totalAmount)}</strong></td>
+                            <td><span class="pill-status" style="background:${st.bg};color:${st.color};">${escHtml(st.label)}</span></td>
+                            <td><button type="button" class="btn-primary" style="padding:6px 10px;font-size:11px;white-space:nowrap;" data-ord-open="${escHtml(o.id)}">📂 ${isBn ? 'ওপেন' : 'Open'}</button></td>
+                          </tr>`;
+                        })
+                        .join('')}</tbody></table></div>`
+                }
               </div>
             `;
           }
 
           if (tab === 'orders') {
+            const filterSt = state.adminOrderFilter || 'all';
+            const searchTerm = (state.adminOrderSearch || '').trim().toLowerCase();
+            const filteredOrders = orders.filter((o) => {
+              if (filterSt !== 'all' && o.status !== filterSt) return false;
+              if (searchTerm) {
+                const hay = [o.orderId, o.customerName, o.customerPhone, o.district, o.trxId, o.trackingCode, o.paymentMethod]
+                  .filter(Boolean)
+                  .join(' ')
+                  .toLowerCase();
+                if (!hay.includes(searchTerm)) return false;
+              }
+              return true;
+            });
+            const statusChips = [
+              { id: 'all', bn: `সব (${orders.length})`, en: `All (${orders.length})` },
+              { id: 'pending', bn: 'পেন্ডিং', en: 'Pending' },
+              { id: 'confirmed', bn: 'কনফার্মড', en: 'Confirmed' },
+              { id: 'packed', bn: 'প্যাকড', en: 'Packed' },
+              { id: 'shipped', bn: 'শিপড', en: 'Shipped' },
+              { id: 'delivered', bn: 'ডেলিভার্ড', en: 'Delivered' },
+              { id: 'cancelled', bn: 'বাতিল', en: 'Cancelled' },
+            ];
             return `
-              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">${isBn ? 'অর্ডার ও কুরিয়ার ম্যানেজমেন্ট' : 'Orders & Steadfast Courier'}</h2>
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;">
+                <div>
+                  <h2 style="font-size:20px;font-weight:800;">📦 ${isBn ? 'অর্ডার ও কুরিয়ার ম্যানেজমেন্ট' : 'Orders & Steadfast Courier'}</h2>
+                  <p style="font-size:12px;color:var(--muted);">${isBn ? 'যেকোনো অর্ডারের "ওপেন" বাটনে ক্লিক করে বিস্তারিত পেইজ, পেমেন্ট ও ইনভয়েস দেখুন' : 'Click "Open" on any order to open its full-page details, payment info & branded invoice'}</p>
+                </div>
+                <button type="button" id="adm-orders-refresh" class="btn-outline" style="font-size:12px;">🔄 ${isBn ? 'রিফ্রেশ করুন' : 'Refresh'}</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;">
+                <input id="adm-order-search" class="input-control" style="max-width:340px;" value="${escHtml(state.adminOrderSearch || '')}" placeholder="${isBn ? 'অর্ডার আইডি, নাম, ফোন বা TrxID খুঁজুন...' : 'Search Order ID, name, phone, TrxID...'}" />
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">
+                ${statusChips
+                  .map((sc) => `<button type="button" class="size-pill ${filterSt === sc.id ? 'active' : ''}" data-ord-filter="${sc.id}">${isBn ? sc.bn : sc.en}</button>`)
+                  .join('')}
+              </div>
               <div class="admin-card table-wrap">
-                <table class="data-table">
-                  <thead><tr><th>Order ID</th><th>Customer</th><th>Items</th><th>Payment</th><th>Total</th><th>Status</th><th>Actions</th></tr></thead>
-                  <tbody>
-                    ${orders
-                      .map(
-                        (o) => `
-                      <tr>
-                        <td class="font-mono"><strong>${escHtml(o.orderId)}</strong>${o.trackingCode ? `<div style="font-size:11px;color:var(--success);">SF: ${escHtml(o.trackingCode)}</div>` : ''}</td>
-                        <td>${escHtml(o.customerName)}<br><small>${escHtml(o.customerPhone)} · ${escHtml(o.district)}</small></td>
-                        <td>${(o.items || []).map((i) => `${escHtml(i.nameBn || i.nameEn)} (${escHtml(i.colorName)}/${escHtml(i.size)}) ×${i.qty}`).join('<br>')}</td>
-                        <td>${escHtml(o.paymentMethod)}${o.trxId ? `<br><small class="font-mono">${escHtml(o.trxId)}</small>` : ''}</td>
-                        <td class="font-mono"><strong>${formatBDT(o.totalAmount)}</strong></td>
-                        <td>
-                          <select class="input-control" data-ord-status="${escHtml(o.id)}">
-                            ${['pending', 'confirmed', 'packed', 'shipped', 'delivered', 'cancelled'].map((st) => `<option value="${st}" ${o.status === st ? 'selected' : ''}>${st}</option>`).join('')}
-                          </select>
-                        </td>
-                        <td style="display:flex;flex-direction:column;gap:4px;">
-                          <button type="button" class="btn-primary" style="padding:5px 8px;font-size:11px;" data-sf-dispatch="${escHtml(o.id)}">Steadfast Send</button>
-                          <button type="button" class="btn-outline" style="padding:5px 8px;font-size:11px;" data-ord-invoice="${escHtml(o.id)}">Print Invoice</button>
-                        </td>
-                      </tr>`
-                      )
-                      .join('')}
-                  </tbody>
-                </table>
+                ${
+                  filteredOrders.length === 0
+                    ? `<p style="text-align:center;padding:28px;color:var(--muted);font-size:13px;">${isBn ? 'কোনো অর্ডার পাওয়া যায়নি।' : 'No matching orders found.'}</p>`
+                    : `<table class="data-table">
+                        <thead><tr>
+                          <th>${isBn ? 'অর্ডার ও ট্র্যাকিং' : 'Order & Tracking'}</th>
+                          <th>${isBn ? 'কাস্টমার' : 'Customer'}</th>
+                          <th>${isBn ? 'পণ্য ও ছবি' : 'Items'}</th>
+                          <th>${isBn ? 'পেমেন্ট (বিকাশ/নগদ/COD)' : 'Payment'}</th>
+                          <th>${isBn ? 'মোট' : 'Total'}</th>
+                          <th>${isBn ? 'স্ট্যাটাস' : 'Status'}</th>
+                          <th>${isBn ? 'অ্যাকশন' : 'Actions'}</th>
+                        </tr></thead>
+                        <tbody>
+                          ${filteredOrders
+                            .map((o) => {
+                              const firstImg = o.items?.[0]?.image || lookupProductImage(o.items?.[0]?.productId);
+                              const pm = getPaymentMethodMeta(o.paymentMethod, isBn, cfg, o);
+                              const st = getOrderStatusMeta(o.status, isBn);
+                              const dateText = o.createdAt ? new Date(o.createdAt).toLocaleDateString(isBn ? 'bn-BD' : 'en-US') : '';
+                              return `
+                            <tr>
+                              <td class="font-mono">
+                                <strong>${escHtml(o.orderId)}</strong>
+                                <div style="font-size:11px;color:var(--muted);">${escHtml(dateText)}</div>
+                                ${o.trackingCode ? `<div style="font-size:11px;color:var(--success);font-weight:700;">🚚 ${escHtml(o.trackingCode)}</div>` : ''}
+                              </td>
+                              <td>
+                                <strong>${escHtml(o.customerName)}</strong>
+                                <div class="font-mono" style="font-size:12px;">${escHtml(o.customerPhone)}</div>
+                                <small style="color:var(--muted);">${escHtml(o.district)}</small>
+                              </td>
+                              <td>
+                                <div style="display:flex;align-items:center;gap:8px;min-width:170px;">
+                                  <div style="width:40px;height:46px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--surface-alt);border:1px solid var(--border);">
+                                    ${renderImgTag(firstImg, o.items?.[0]?.nameEn || 'Item', '')}
+                                  </div>
+                                  <div style="font-size:12px;line-height:1.4;">
+                                    ${(o.items || []).map((i) => `<div><strong>${escHtml(isBn ? i.nameBn || i.nameEn : i.nameEn)}</strong> <span style="color:var(--muted);">(${escHtml(i.colorName)}/${escHtml(i.size)}) ×${i.qty}</span></div>`).join('')}
+                                  </div>
+                                </div>
+                              </td>
+                              <td>
+                                <span class="pill-status" style="background:${pm.bg};color:${pm.color};">${escHtml(pm.shortLabel)}</span>
+                                ${o.trxId ? `<div class="font-mono" style="font-size:11px;font-weight:700;margin-top:3px;">Trx: ${escHtml(o.trxId)}</div>` : ''}
+                                ${o.paymentMethod !== 'cod' ? `<div style="font-size:10px;color:${o.paymentVerified ? 'var(--success)' : 'var(--warning)'};font-weight:700;margin-top:2px;">${o.paymentVerified ? (isBn ? '✓ ভেরিফাইড' : '✓ Verified') : (isBn ? '⏳ যাচাই বাকি' : '⏳ Pending Verify')}</div>` : ''}
+                              </td>
+                              <td class="font-mono"><strong>${formatBDT(o.totalAmount)}</strong></td>
+                              <td>
+                                <select class="input-control" style="min-width:120px;font-size:12px;font-weight:700;background:${st.bg};color:${st.color};" data-ord-status="${escHtml(o.id)}">
+                                  ${['pending', 'confirmed', 'packed', 'processing', 'shipped', 'delivered', 'cancelled'].map((stOpt) => `<option value="${stOpt}" ${o.status === stOpt ? 'selected' : ''}>${escHtml(getOrderStatusMeta(stOpt, isBn).label)}</option>`).join('')}
+                                </select>
+                              </td>
+                              <td>
+                                <div style="display:flex;flex-direction:column;gap:5px;min-width:118px;">
+                                  <button type="button" class="btn-accent" style="padding:7px 10px;font-size:12px;" data-ord-open="${escHtml(o.id)}">📂 ${isBn ? 'ওপেন করুন' : 'Open'}</button>
+                                  <button type="button" class="btn-outline" style="padding:5px 8px;font-size:11px;" data-ord-invoice="${escHtml(o.id)}">🖨️ ${isBn ? 'ইনভয়েস' : 'Invoice'}</button>
+                                  <button type="button" class="btn-primary" style="padding:5px 8px;font-size:11px;" data-sf-dispatch="${escHtml(o.id)}">🚚 Steadfast</button>
+                                </div>
+                              </td>
+                            </tr>`;
+                            })
+                            .join('')}
+                        </tbody>
+                      </table>`
+                }
               </div>
             `;
           }
@@ -5634,10 +6070,65 @@
           }
 
           if (tab === 'questions') {
+            const allQs = state.adminQuestions || [];
+            const pendingCount = allQs.filter((q) => !q.answer).length;
+            const answeredCount = allQs.length - pendingCount;
+            const filterMode = state.adminQuestionFilter || 'all';
+            const filteredQs = allQs.filter((q) => {
+              if (filterMode === 'pending') return !q.answer;
+              if (filterMode === 'answered') return Boolean(q.answer);
+              return true;
+            });
             return `
-              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">Product Q&A</h2>
-              <div class="admin-card">
-                ${state.adminQuestions.length === 0 ? '<p style="color:var(--muted);">No customer questions yet.</p>' : state.adminQuestions.map((q) => `<div style="border-bottom:1px solid var(--border);padding:10px 0;"><strong>${escHtml(q.productName)}</strong>: ${escHtml(q.question)}<div style="display:flex;gap:8px;margin-top:6px;"><input class="input-control" id="qa-ans-${escHtml(q.id)}" value="${escHtml(q.answer || '')}" placeholder="Write reply..." /><button type="button" class="btn-primary" data-save-qa="${escHtml(q.id)}">Reply</button></div></div>`).join('')}
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;">
+                <div>
+                  <h2 style="font-size:20px;font-weight:800;">❓ ${isBn ? 'কাস্টমার প্রশ্ন ও উত্তর' : 'Customer Questions & Answers'}</h2>
+                  <p style="font-size:12px;color:var(--muted);">${isBn ? 'পণ্য বা স্টোর সম্পর্কে ক্রেতাদের পাঠানো সব প্রশ্ন এখানে দেখতে ও উত্তর দিতে পারবেন' : 'View and reply to all questions submitted by customers'}</p>
+                </div>
+                <button type="button" id="adm-qa-refresh" class="btn-outline" style="font-size:12px;">🔄 ${isBn ? 'রিফ্রেশ করুন' : 'Refresh'}</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                <button type="button" class="size-pill ${filterMode === 'all' ? 'active' : ''}" data-qa-filter="all">${isBn ? `সব প্রশ্ন (${allQs.length})` : `All (${allQs.length})`}</button>
+                <button type="button" class="size-pill ${filterMode === 'pending' ? 'active' : ''}" data-qa-filter="pending">${isBn ? `উত্তর বাকি (${pendingCount})` : `Pending (${pendingCount})`}</button>
+                <button type="button" class="size-pill ${filterMode === 'answered' ? 'active' : ''}" data-qa-filter="answered">${isBn ? `উত্তর দেওয়া (${answeredCount})` : `Answered (${answeredCount})`}</button>
+              </div>
+              <div style="display:flex;flex-direction:column;gap:12px;">
+                ${
+                  filteredQs.length === 0
+                    ? `<div class="admin-card" style="text-align:center;color:var(--muted);padding:28px;">
+                        ${isBn ? 'এখনো কোনো কাস্টমার প্রশ্ন পাওয়া যায়নি।' : 'No customer questions found.'}
+                      </div>`
+                    : filteredQs
+                        .map((q) => {
+                          const isAns = Boolean(q.answer);
+                          const dateText = q.createdAt ? new Date(q.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-US') : '';
+                          return `
+                            <div class="admin-card" style="margin-bottom:0;border-left:4px solid ${isAns ? 'var(--success)' : 'var(--accent)'};">
+                              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;">
+                                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+                                  <span class="pill-status" style="background:${isAns ? '#dcfce7' : '#fef2f2'};color:${isAns ? '#166534' : '#991b1b'};">
+                                    ${isAns ? (isBn ? '✓ উত্তর দেওয়া হয়েছে' : '✓ Answered') : (isBn ? '⏳ উত্তর বাকি' : '⏳ Pending Reply')}
+                                  </span>
+                                  <strong style="font-size:13px;">${escHtml(q.authorName || (isBn ? 'ক্রেতা' : 'Customer'))}</strong>
+                                  ${q.customerPhone ? `<span class="font-mono" style="font-size:12px;color:var(--muted);">· 📞 ${escHtml(q.customerPhone)}</span>` : ''}
+                                </div>
+                                <span style="font-size:11px;color:var(--muted);">${escHtml(dateText)}</span>
+                              </div>
+                              <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">
+                                🛍️ ${isBn ? 'বিষয় / পণ্য:' : 'Topic / Product:'} <strong style="color:var(--ink);">${escHtml(q.productName || 'General')}</strong>
+                              </div>
+                              <div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:10px 12px;font-size:13px;font-weight:600;margin-bottom:10px;">
+                                " ${escHtml(q.question)} "
+                              </div>
+                              <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+                                <input class="input-control" style="flex:1;min-width:200px;" id="qa-ans-${escHtml(q.id)}" value="${escHtml(q.answer || '')}" placeholder="${isBn ? 'কাস্টমারের জন্য উত্তর লিখুন...' : 'Write your reply to customer...'}" />
+                                <button type="button" class="btn-primary" style="font-size:12px;padding:9px 14px;" data-save-qa="${escHtml(q.id)}">✓ ${isBn ? 'উত্তর সেভ করুন' : 'Save Reply'}</button>
+                                <button type="button" class="btn-outline" style="font-size:12px;padding:9px 12px;color:var(--danger);" data-del-qa="${escHtml(q.id)}">🗑️</button>
+                              </div>
+                            </div>`;
+                        })
+                        .join('')
+                }
               </div>
             `;
           }
@@ -5833,73 +6324,665 @@
           `;
         }
 
+        function lookupProductImage(productId, fallbackUrl) {
+          if (fallbackUrl) return fallbackUrl;
+          const prod = (state.snapshot?.products || []).find((p) => p.id === productId);
+          return prod?.images?.[0]?.url || '/src/assets/images/product_jersey_pro_1796458590147.jpg';
+        }
+
+        function normalizeOrderRecord(raw) {
+          if (!raw) return null;
+          const id = String(raw.id || raw.orderId || '');
+          const orderId = String(raw.orderId || raw.id || '');
+          if (!id && !orderId) return null;
+          return {
+            id: id || orderId,
+            orderId: orderId || id,
+            userId: String(raw.userId || 'guest'),
+            isGuest: typeof raw.isGuest === 'boolean' ? raw.isGuest : String(raw.userId || 'guest') === 'guest',
+            customerEmail: String(raw.customerEmail || raw.email || ''),
+            customerName: String(raw.customerName || ''),
+            customerPhone: String(raw.customerPhone || raw.phone || ''),
+            district: String(raw.district || ''),
+            address: String(raw.address || ''),
+            note: String(raw.note || ''),
+            paymentMethod: String(raw.paymentMethod || 'cod').toLowerCase(),
+            paymentAccountNumber: String(raw.paymentAccountNumber || ''),
+            paymentAccountType: String(raw.paymentAccountType || ''),
+            trxId: String(raw.trxId || ''),
+            paymentVerified: Boolean(raw.paymentVerified),
+            couponCode: String(raw.couponCode || ''),
+            discountAmount: Number(raw.discountAmount ?? raw.discount ?? 0) || 0,
+            subtotal: Number(raw.subtotal ?? 0) || 0,
+            deliveryCharge: Number(raw.deliveryCharge ?? 0) || 0,
+            totalAmount: Number(raw.totalAmount ?? raw.total ?? 0) || 0,
+            status: String(raw.status || 'pending'),
+            courierStatus: String(raw.courierStatus || 'not_dispatched'),
+            consignmentId: String(raw.consignmentId || ''),
+            trackingCode: String(raw.trackingCode || ''),
+            items: Array.isArray(raw.items) ? raw.items : [],
+            createdAt: normalizeQuestionTimestamp(raw.createdAt),
+            updatedAt: normalizeQuestionTimestamp(raw.updatedAt || raw.createdAt),
+          };
+        }
+
+        function mergeOrdersLists(...lists) {
+          const map = new Map();
+          lists.flat().forEach((raw) => {
+            const ord = normalizeOrderRecord(raw);
+            if (!ord) return;
+            const prev = map.get(ord.orderId);
+            if (!prev) {
+              map.set(ord.orderId, ord);
+            } else {
+              const newer = (ord.updatedAt || '') >= (prev.updatedAt || '') ? ord : prev;
+              const older = newer === ord ? prev : ord;
+              map.set(
+                ord.orderId,
+                Object.assign({}, older, newer, {
+                  trackingCode: newer.trackingCode || older.trackingCode,
+                  consignmentId: newer.consignmentId || older.consignmentId,
+                  paymentAccountNumber: newer.paymentAccountNumber || older.paymentAccountNumber,
+                  paymentAccountType: newer.paymentAccountType || older.paymentAccountType,
+                  items: (newer.items && newer.items.length > 0) ? newer.items : older.items,
+                })
+              );
+            }
+          });
+          return Array.from(map.values()).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+        }
+
+        function getOrderStatusMeta(status, isBn) {
+          const s = String(status || 'pending').toLowerCase();
+          const map = {
+            pending: { bn: 'পেন্ডিং', en: 'Pending', bg: '#fef3c7', color: '#92400e' },
+            confirmed: { bn: 'কনফার্মড', en: 'Confirmed', bg: '#dbeafe', color: '#1e40af' },
+            packed: { bn: 'প্যাকড', en: 'Packed', bg: '#e0e7ff', color: '#3730a3' },
+            processing: { bn: 'প্রসেসিং', en: 'Processing', bg: '#e0e7ff', color: '#3730a3' },
+            shipped: { bn: 'শিপড (কুরিয়ারে)', en: 'Shipped', bg: '#ede9fe', color: '#5b21b6' },
+            delivered: { bn: 'ডেলিভার্ড ✓', en: 'Delivered ✓', bg: '#dcfce7', color: '#166534' },
+            cancelled: { bn: 'বাতিল', en: 'Cancelled', bg: '#fee2e2', color: '#991b1b' },
+          };
+          const item = map[s] || map.pending;
+          return {
+            label: isBn ? item.bn : item.en,
+            bg: item.bg,
+            color: item.color,
+          };
+        }
+
+        function getPaymentMethodMeta(method, isBn, cfg, order) {
+          const m = String(method || 'cod').toLowerCase();
+          const payCfg = (cfg && cfg.payments) || DEFAULT_STORE_CONFIG.payments;
+          const mCfg = payCfg[m] || {};
+          const accNum = (order && order.paymentAccountNumber) || mCfg.accountNumber || '';
+          const accType = (order && order.paymentAccountType) || mCfg.accountType || '';
+          const styles = {
+            bkash: { bn: 'বিকাশ (bKash)', en: 'bKash', shortLabel: 'bKash', bg: '#fce7f3', color: '#be185d' },
+            nagad: { bn: 'নগদ (Nagad)', en: 'Nagad', shortLabel: 'Nagad', bg: '#ffedd5', color: '#c2410c' },
+            rocket: { bn: 'রকেট (Rocket)', en: 'Rocket', shortLabel: 'Rocket', bg: '#f3e8ff', color: '#7e22ce' },
+            bank: { bn: 'ব্যাংক ট্রান্সফার', en: 'Bank Transfer', shortLabel: 'Bank', bg: '#e0f2fe', color: '#0369a1' },
+            cod: { bn: 'ক্যাশ অন ডেলিভারি (COD)', en: 'Cash on Delivery (COD)', shortLabel: 'COD', bg: '#f3f4f6', color: '#374151' },
+          };
+          const st = styles[m] || styles.cod;
+          return {
+            id: m,
+            label: isBn ? st.bn : st.en,
+            shortLabel: st.shortLabel,
+            bg: st.bg,
+            color: st.color,
+            accountNumber: accNum,
+            accountType: accType,
+          };
+        }
+
+        async function persistOrderUpdate(order, patch) {
+          if (!order) return;
+          const nowIso = new Date().toISOString();
+          Object.assign(order, patch, { updatedAt: nowIso });
+          state.adminOrders = mergeOrdersLists([order], state.adminOrders);
+          saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
+
+          if (state.adminToken && window.location.protocol.startsWith('http')) {
+            try {
+              await fetch(`/api/admin/orders/${encodeURIComponent(order.orderId || order.id)}`, {
+                method: 'PATCH',
+                headers: {
+                  'Content-Type': 'application/json',
+                  Authorization: `Bearer ${state.adminToken}`,
+                },
+                body: JSON.stringify(patch),
+              });
+            } catch {}
+          }
+
+          if (state.fb) {
+            try {
+              const { fsMod, db } = state.fb;
+              const oid = order.orderId || order.id;
+              const fsStatus = patch.status === 'packed' ? 'processing' : patch.status;
+              const ordPatch = { updatedAt: fsMod.serverTimestamp() };
+              const trkPatch = { updatedAt: fsMod.serverTimestamp() };
+              if (fsStatus) {
+                ordPatch.status = fsStatus;
+                trkPatch.status = fsStatus;
+              }
+              if (typeof patch.paymentVerified === 'boolean') ordPatch.paymentVerified = patch.paymentVerified;
+              if (typeof patch.trackingCode === 'string') {
+                ordPatch.trackingCode = patch.trackingCode;
+                trkPatch.trackingCode = patch.trackingCode;
+              }
+              if (typeof patch.consignmentId === 'string') {
+                ordPatch.consignmentId = patch.consignmentId;
+                trkPatch.consignmentId = patch.consignmentId;
+              }
+              if (typeof patch.courierStatus === 'string') {
+                ordPatch.courierStatus = patch.courierStatus;
+                trkPatch.courierStatus = patch.courierStatus;
+              }
+              await Promise.allSettled([
+                fsMod.updateDoc(fsMod.doc(db, 'orders', oid), ordPatch),
+                fsMod.updateDoc(fsMod.doc(db, 'order_tracking', oid), trkPatch),
+              ]);
+            } catch {}
+          }
+        }
+
+        async function dispatchOrderToSteadfast(order) {
+          if (!order) return null;
+          const isBn = state.lang === 'bn';
+          const workerUrl = state.snapshot.config?.shipping?.workerUrl || '';
+          const headers = { 'Content-Type': 'application/json' };
+          if (state.adminToken) headers['Authorization'] = `Bearer ${state.adminToken}`;
+          try {
+            const r = await fetch('/api/admin/steadfast/create-order', {
+              method: 'POST',
+              headers,
+              body: JSON.stringify({
+                invoice: order.orderId,
+                recipient_name: order.customerName,
+                recipient_phone: order.customerPhone,
+                recipient_address: `${order.address}, ${order.district}`,
+                cod_amount: order.paymentMethod === 'cod' ? order.totalAmount : 0,
+                note: order.note || 'CR7 STAR SPORTS Order',
+                workerUrl,
+              }),
+            });
+            const d = await r.json().catch(() => ({}));
+            if (d?.consignment?.tracking_code) {
+              await persistOrderUpdate(order, {
+                trackingCode: String(d.consignment.tracking_code),
+                consignmentId: String(d.consignment.consignment_id || ''),
+                courierStatus: String(d.consignment.status || 'in_review'),
+                status: 'shipped',
+              });
+              showToast((isBn ? 'Steadfast ট্র্যাকিং কোড: ' : 'Steadfast tracking: ') + order.trackingCode);
+              return order;
+            }
+            showToast(d?.error || (isBn ? 'প্রথমে Steadfast API কী বা Cloudflare Worker সেট করুন।' : 'Configure Steadfast keys or Cloudflare Worker first'));
+          } catch {
+            showToast(isBn ? 'Shipping ট্যাবে Steadfast / Cloudflare Worker সেটআপ করুন।' : 'Configure Cloudflare Worker URL in Shipping tab');
+          }
+          return null;
+        }
+
+        function printBrandedOrderInvoice(order) {
+          if (!order) return;
+          const isBn = state.lang === 'bn';
+          const cfg = state.snapshot.config || DEFAULT_STORE_CONFIG;
+          const soc = cfg.social || DEFAULT_STORE_CONFIG.social;
+          const pm = getPaymentMethodMeta(order.paymentMethod, isBn, cfg, order);
+          const st = getOrderStatusMeta(order.status, isBn);
+          const logoUrl = resolveImgSrc(cfg.logoUrl || DEFAULT_STORE_CONFIG.logoUrl);
+          const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-US') : new Date().toLocaleDateString();
+          const subtotalCalc = Number(order.subtotal) || (order.items || []).reduce((s, i) => s + (Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 0);
+          const delivCalc = Number(order.deliveryCharge) || 0;
+          const discCalc = Number(order.discountAmount) || 0;
+          const totalCalc = Number(order.totalAmount) || Math.max(0, subtotalCalc - discCalc + delivCalc);
+
+          const inv = document.getElementById('invoice-print-area');
+          inv.innerHTML = `
+            <div style="max-width:780px;margin:0 auto;border:1px solid #d1d5db;border-radius:12px;padding:24px;background:#ffffff;color:#111827;">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:16px;border-bottom:2px solid #111827;margin-bottom:18px;flex-wrap:wrap;">
+                <div style="display:flex;align-items:center;gap:14px;">
+                  ${logoUrl ? `<img src="${escHtml(logoUrl)}" alt="${escHtml(cfg.brandName)}" style="width:62px;height:62px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />` : ''}
+                  <div>
+                    <h1 style="font-size:22px;font-weight:900;margin:0;letter-spacing:-0.02em;color:#111827;">${escHtml(cfg.brandName || 'CR7 STAR SPORTS')}</h1>
+                    <div style="font-size:12px;color:#4b5563;margin-top:2px;">${isBn ? 'বাংলাদেশের প্রিমিয়াম স্পোর্টসওয়্যার ও ফ্যাশন' : 'Premium Sportswear & Lifestyle Brand'}</div>
+                    <div style="font-size:11px;color:#6b7280;margin-top:4px;">
+                      ${soc.phone ? `📞 ${escHtml(soc.phone)}` : ''}${soc.email ? ` · ✉️ ${escHtml(soc.email)}` : ''}
+                    </div>
+                    ${(soc.addressBn || soc.addressEn) ? `<div style="font-size:11px;color:#6b7280;">📍 ${escHtml(isBn ? soc.addressBn || soc.addressEn : soc.addressEn || soc.addressBn)}</div>` : ''}
+                  </div>
+                </div>
+                <div style="text-align:right;">
+                  <div style="font-size:20px;font-weight:900;color:${escHtml(cfg.accentColor || '#C81E1E')};letter-spacing:0.06em;">INVOICE / চালান</div>
+                  <div class="font-mono" style="font-size:13px;font-weight:800;margin-top:4px;">Order ID: ${escHtml(order.orderId)}</div>
+                  ${order.trackingCode ? `<div class="font-mono" style="font-size:12px;font-weight:700;color:#065f46;">Tracking Code: ${escHtml(order.trackingCode)}</div>` : ''}
+                  <div style="font-size:11px;color:#4b5563;margin-top:3px;">${isBn ? 'তারিখ:' : 'Date:'} ${escHtml(dateStr)}</div>
+                  <div style="margin-top:4px;">
+                    <span style="display:inline-block;padding:2px 8px;border-radius:6px;font-size:11px;font-weight:700;background:${st.bg};color:${st.color};">${escHtml(st.label)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px;">
+                <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#f9fafb;">
+                  <div style="font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;margin-bottom:6px;">${isBn ? 'কাস্টমার ও ডেলিভারি ঠিকানা' : 'Bill To / Delivery Details'}</div>
+                  <div style="font-size:14px;font-weight:800;">${escHtml(order.customerName)}</div>
+                  <div class="font-mono" style="font-size:12px;font-weight:700;margin-top:2px;">📞 ${escHtml(order.customerPhone)}</div>
+                  ${order.customerEmail ? `<div style="font-size:11px;color:#4b5563;">✉️ ${escHtml(order.customerEmail)}</div>` : ''}
+                  <div style="font-size:12px;margin-top:5px;line-height:1.45;">
+                    ${escHtml(order.address)}<br/>
+                    <strong>${isBn ? 'জেলা:' : 'District:'}</strong> ${escHtml(order.district)}
+                  </div>
+                  ${order.note ? `<div style="font-size:11px;color:#4b5563;margin-top:5px;border-top:1px dashed #d1d5db;padding-top:4px;"><strong>Note:</strong> ${escHtml(order.note)}</div>` : ''}
+                </div>
+
+                <div style="border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#f9fafb;">
+                  <div style="font-size:11px;font-weight:800;color:#6b7280;text-transform:uppercase;margin-bottom:6px;">${isBn ? 'পেমেন্ট তথ্য' : 'Payment Information'}</div>
+                  <div style="font-size:13px;font-weight:800;">${escHtml(pm.label)}</div>
+                  ${pm.accountNumber ? `<div class="font-mono" style="font-size:12px;margin-top:4px;">${isBn ? 'রিসিভিং নম্বর:' : 'Account:'} ${escHtml(pm.accountNumber)}</div>` : ''}
+                  ${order.trxId ? `<div class="font-mono" style="font-size:12px;font-weight:800;margin-top:4px;color:#111827;">TrxID: ${escHtml(order.trxId)}</div>` : ''}
+                  <div style="font-size:12px;margin-top:6px;font-weight:700;color:${order.paymentMethod === 'cod' ? '#374151' : (order.paymentVerified ? '#065f46' : '#92400e')};">
+                    ${
+                      order.paymentMethod === 'cod'
+                        ? (isBn ? `ডেলিভারিতে ক্যাশ পেমেন্ট: ${formatBDT(totalCalc)}` : `Cash on Delivery: ${formatBDT(totalCalc)}`)
+                        : order.paymentVerified
+                        ? (isBn ? '✓ পেমেন্ট ভেরিফাইড (Paid)' : '✓ Payment Verified (Paid)')
+                        : (isBn ? '⏳ পেমেন্ট যাচাই সাপেক্ষ' : '⏳ Pending Payment Verification')
+                    }
+                  </div>
+                </div>
+              </div>
+
+              <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:18px;">
+                <thead>
+                  <tr style="background:#111827;color:#ffffff;">
+                    <th style="padding:9px 10px;text-align:left;">#</th>
+                    <th style="padding:9px 10px;text-align:left;">${isBn ? 'পণ্য' : 'Product'}</th>
+                    <th style="padding:9px 10px;text-align:left;">${isBn ? 'কালার ও সাইজ' : 'Color / Size'}</th>
+                    <th style="padding:9px 10px;text-align:center;">${isBn ? 'পরিমাণ' : 'Qty'}</th>
+                    <th style="padding:9px 10px;text-align:right;">${isBn ? 'একক মূল্য' : 'Unit Price'}</th>
+                    <th style="padding:9px 10px;text-align:right;">${isBn ? 'মোট' : 'Total'}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${(order.items || [])
+                    .map((i, idx) => {
+                      const thumb = resolveImgSrc(i.image || lookupProductImage(i.productId));
+                      const unitP = Number(i.unitPrice) || 0;
+                      const qty = Number(i.qty) || 1;
+                      return `
+                      <tr style="border-bottom:1px solid #e5e7eb;">
+                        <td style="padding:9px 10px;vertical-align:middle;">${idx + 1}</td>
+                        <td style="padding:9px 10px;vertical-align:middle;">
+                          <div style="display:flex;align-items:center;gap:8px;">
+                            ${thumb ? `<img src="${escHtml(thumb)}" alt="" style="width:34px;height:40px;object-fit:cover;border-radius:4px;border:1px solid #e5e7eb;" />` : ''}
+                            <div>
+                              <strong style="font-size:12px;">${escHtml(isBn ? i.nameBn || i.nameEn : i.nameEn || i.nameBn)}</strong>
+                              ${i.sku ? `<div class="font-mono" style="font-size:10px;color:#6b7280;">SKU: ${escHtml(i.sku)}</div>` : ''}
+                            </div>
+                          </div>
+                        </td>
+                        <td style="padding:9px 10px;vertical-align:middle;">${escHtml(i.colorName || '-')} · <strong>${escHtml(i.size || '-')}</strong></td>
+                        <td class="font-mono" style="padding:9px 10px;text-align:center;vertical-align:middle;font-weight:700;">${qty}</td>
+                        <td class="font-mono" style="padding:9px 10px;text-align:right;vertical-align:middle;">${formatBDT(unitP)}</td>
+                        <td class="font-mono" style="padding:9px 10px;text-align:right;vertical-align:middle;font-weight:700;">${formatBDT(unitP * qty)}</td>
+                      </tr>`;
+                    })
+                    .join('')}
+                </tbody>
+              </table>
+
+              <div style="display:flex;justify-content:flex-end;margin-bottom:18px;">
+                <div style="width:270px;border:1px solid #e5e7eb;border-radius:10px;padding:12px;background:#f9fafb;font-size:12px;">
+                  <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                    <span>${isBn ? 'সাবটোটাল:' : 'Subtotal:'}</span>
+                    <strong class="font-mono">${formatBDT(subtotalCalc)}</strong>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                    <span>${isBn ? 'ডেলিভারি চার্জ:' : 'Delivery Charge:'}</span>
+                    <strong class="font-mono">${delivCalc === 0 ? (isBn ? 'ফ্রি' : 'FREE') : formatBDT(delivCalc)}</strong>
+                  </div>
+                  ${discCalc > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:5px;color:#059669;"><span>${isBn ? 'কুপন ছাড়' : 'Discount'}${order.couponCode ? ` (${escHtml(order.couponCode)})` : ''}:</span><strong class="font-mono">-${formatBDT(discCalc)}</strong></div>` : ''}
+                  <div style="display:flex;justify-content:space-between;border-top:2px solid #111827;padding-top:8px;margin-top:6px;font-size:15px;font-weight:900;">
+                    <span>${isBn ? 'সর্বমোট বিল:' : 'Grand Total:'}</span>
+                    <span class="font-mono">${formatBDT(totalCalc)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div style="border-top:1px dashed #d1d5db;padding-top:12px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#6b7280;flex-wrap:wrap;gap:8px;">
+                <div>${isBn ? `${escHtml(cfg.brandName)}-এ কেনাকাটার জন্য ধন্যবাদ!` : `Thank you for shopping with ${escHtml(cfg.brandName)}!`}</div>
+                <div>${isBn ? 'অর্ডার ট্র্যাকিং:' : 'Track Order:'} ${escHtml(order.orderId)}</div>
+              </div>
+            </div>
+          `;
+          window.print();
+        }
+
+        function closeAdminOrderDetailPage() {
+          state.selectedOrderId = null;
+          const page = document.getElementById('admin-order-detail-page');
+          if (page) {
+            page.classList.add('hidden');
+            page.innerHTML = '';
+          }
+          renderAdminDashboard();
+        }
+
+        function openAdminOrderDetailPage(orderId) {
+          const ord = (state.adminOrders || []).find((x) => x.id === orderId || x.orderId === orderId);
+          if (!ord) {
+            showToast(state.lang === 'bn' ? 'অর্ডারটি খুঁজে পাওয়া যায়নি।' : 'Order not found.');
+            return;
+          }
+          state.selectedOrderId = ord.id;
+          const page = document.getElementById('admin-order-detail-page');
+          const isBn = state.lang === 'bn';
+          const cfg = state.snapshot.config || DEFAULT_STORE_CONFIG;
+          const st = getOrderStatusMeta(ord.status, isBn);
+          const pm = getPaymentMethodMeta(ord.paymentMethod, isBn, cfg, ord);
+          const dateStr = ord.createdAt ? new Date(ord.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-US') : '';
+          const cleanPhone = String(ord.customerPhone || '').replace(/[^\d+]/g, '');
+          const waPhone = cleanPhone.startsWith('01') ? '88' + cleanPhone : cleanPhone.replace(/^\+/, '');
+          const subtotalCalc = Number(ord.subtotal) || (ord.items || []).reduce((s, i) => s + (Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 0);
+          const delivCalc = Number(ord.deliveryCharge) || 0;
+          const discCalc = Number(ord.discountAmount) || 0;
+          const totalCalc = Number(ord.totalAmount) || Math.max(0, subtotalCalc - discCalc + delivCalc);
+
+          page.innerHTML = `
+            <div class="modal-header" style="background:#0f172a;color:#fff;border-bottom:1px solid rgba(255,255,255,0.12);position:sticky;top:0;z-index:20;">
+              <div style="display:flex;align-items:center;gap:10px;min-width:0;flex-wrap:wrap;">
+                <button type="button" id="ord-detail-back" class="btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.25);padding:7px 12px;font-size:12px;">
+                  ← ${isBn ? 'সব অর্ডারে ফিরুন' : 'Back to Orders'}
+                </button>
+                <div style="min-width:0;">
+                  <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                    <strong class="font-mono" style="font-size:15px;">${escHtml(ord.orderId)}</strong>
+                    <span class="pill-status" style="background:${st.bg};color:${st.color};">${escHtml(st.label)}</span>
+                  </div>
+                  <span style="font-size:11px;color:#94a3b8;">${escHtml(dateStr)}</span>
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;flex-shrink:0;">
+                <button type="button" id="ord-detail-print" class="btn-accent" style="padding:8px 14px;font-size:12px;">
+                  🖨️ ${isBn ? 'ইনভয়েস প্রিন্ট' : 'Print Invoice'}
+                </button>
+                <button type="button" id="ord-detail-close" class="icon-btn" style="background:rgba(255,255,255,0.12);border-color:rgba(255,255,255,0.22);color:#fff;" title="${isBn ? 'বন্ধ করুন' : 'Close'}">✕</button>
+              </div>
+            </div>
+
+            <div style="flex:1;overflow-y:auto;padding:20px 16px 64px;">
+              <div style="max-width:1080px;margin:0 auto;">
+
+                <!-- Status & Courier Update Bar -->
+                <div class="admin-card" style="border-left:4px solid var(--accent);">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+                    <div>
+                      <h3 style="font-size:15px;font-weight:800;">⚡ ${isBn ? 'অর্ডার স্ট্যাটাস ও ট্র্যাকিং আপডেট' : 'Update Order Status & Courier Tracking'}</h3>
+                      <div style="font-size:12px;color:var(--muted);margin-top:2px;">
+                        ${isBn ? 'অর্ডার আইডি:' : 'Order ID:'} <strong class="font-mono">${escHtml(ord.orderId)}</strong>
+                        ${ord.trackingCode ? ` · ${isBn ? 'ট্র্যাকিং কোড:' : 'Tracking:'} <strong class="font-mono" style="color:var(--success);">${escHtml(ord.trackingCode)}</strong>` : ''}
+                        ${ord.consignmentId ? ` · Consignment: <strong class="font-mono">${escHtml(ord.consignmentId)}</strong>` : ''}
+                      </div>
+                    </div>
+                    <button type="button" id="ord-detail-sf-btn" class="btn-primary" style="font-size:12px;padding:9px 14px;">
+                      🚚 ${isBn ? 'Steadfast কুরিয়ারে পাঠান' : 'Send to Steadfast Courier'}
+                    </button>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;align-items:end;">
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'অর্ডার স্ট্যাটাস' : 'Order Status'}</label>
+                      <select id="ord-detail-status" class="input-control" style="font-weight:700;">
+                        ${['pending', 'confirmed', 'packed', 'processing', 'shipped', 'delivered', 'cancelled']
+                          .map((stOpt) => `<option value="${stOpt}" ${ord.status === stOpt ? 'selected' : ''}>${escHtml(getOrderStatusMeta(stOpt, isBn).label)} (${stOpt})</option>`)
+                          .join('')}
+                      </select>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'অর্ডার / কুরিয়ার ট্র্যাকিং কোড' : 'Order / Courier Tracking Code'}</label>
+                      <input id="ord-detail-track" class="input-control font-mono" value="${escHtml(ord.trackingCode || '')}" placeholder="${isBn ? 'Steadfast বা কুরিয়ার ট্র্যাকিং কোড লিখুন' : 'Enter tracking code'}" />
+                    </div>
+                    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                      <label style="display:flex;align-items:center;gap:7px;font-size:12px;font-weight:700;padding:9px 12px;border:1px solid var(--border);border-radius:9px;background:var(--bg);cursor:pointer;">
+                        <input type="checkbox" id="ord-detail-pay-ver" ${ord.paymentVerified ? 'checked' : ''} />
+                        <span>${isBn ? 'পেমেন্ট ভেরিফাইড' : 'Payment Verified'}</span>
+                      </label>
+                      <button type="button" id="ord-detail-save" class="btn-accent" style="padding:10px 18px;font-size:13px;">
+                        ✓ ${isBn ? 'আপডেট সেভ করুন' : 'Save Update'}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2-Column Customer Info & Detailed Payment Info -->
+                <div class="order-detail-grid">
+                  <!-- Customer & Delivery Details -->
+                  <div class="admin-card" style="margin-bottom:0;">
+                    <h3 style="font-size:15px;font-weight:800;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+                      👤 ${isBn ? 'কাস্টমার ও ডেলিভারি বিস্তারিত' : 'Customer & Delivery Information'}
+                    </h3>
+                    <div style="display:flex;flex-direction:column;gap:10px;font-size:13px;">
+                      <div>
+                        <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'কাস্টমারের নাম' : 'Customer Name'}</span>
+                        <strong style="font-size:15px;">${escHtml(ord.customerName)}</strong>
+                      </div>
+                      <div>
+                        <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'মোবাইল নম্বর' : 'Mobile Number'}</span>
+                        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:2px;">
+                          <strong class="font-mono" style="font-size:14px;">${escHtml(ord.customerPhone)}</strong>
+                          ${cleanPhone ? `<a href="tel:${escHtml(cleanPhone)}" class="btn-outline" style="padding:3px 9px;font-size:11px;">📞 ${isBn ? 'কল' : 'Call'}</a>` : ''}
+                          ${waPhone ? `<a href="https://wa.me/${escHtml(waPhone)}" target="_blank" rel="noopener noreferrer" class="btn-wa" style="padding:3px 9px;font-size:11px;">💬 WhatsApp</a>` : ''}
+                        </div>
+                      </div>
+                      ${ord.customerEmail ? `<div><span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'ইমেইল' : 'Email'}</span><span>${escHtml(ord.customerEmail)}</span></div>` : ''}
+                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                        <div>
+                          <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'জেলা' : 'District'}</span>
+                          <strong>${escHtml(ord.district)}</strong>
+                        </div>
+                        <div>
+                          <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'অর্ডার আইডি' : 'Order ID'}</span>
+                          <strong class="font-mono">${escHtml(ord.orderId)}</strong>
+                        </div>
+                      </div>
+                      <div>
+                        <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'সম্পূর্ণ ঠিকানা' : 'Full Address'}</span>
+                        <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-top:3px;line-height:1.5;font-weight:600;">
+                          ${escHtml(ord.address)}, ${escHtml(ord.district)}
+                        </div>
+                      </div>
+                      ${ord.note ? `<div><span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'কাস্টমারের নোট' : 'Order Note'}</span><div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 12px;margin-top:3px;color:#92400e;">${escHtml(ord.note)}</div></div>` : ''}
+                    </div>
+                  </div>
+
+                  <!-- Payment System Details & Billing Breakdown -->
+                  <div class="admin-card" style="margin-bottom:0;">
+                    <h3 style="font-size:15px;font-weight:800;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+                      💳 ${isBn ? 'পেমেন্ট সিস্টেম ও বিল হিসাব' : 'Payment Details & Billing Summary'}
+                    </h3>
+                    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+                      <span class="pill-status" style="background:${pm.bg};color:${pm.color};font-size:12px;padding:5px 11px;">
+                        ${escHtml(pm.label)}
+                      </span>
+                      <span class="pill-status" style="background:${ord.paymentMethod === 'cod' ? '#f3f4f6' : (ord.paymentVerified ? '#dcfce7' : '#fef3c7')};color:${ord.paymentMethod === 'cod' ? '#374151' : (ord.paymentVerified ? '#166534' : '#92400e')};">
+                        ${
+                          ord.paymentMethod === 'cod'
+                            ? (isBn ? '💵 ক্যাশ অন ডেলিভারি' : '💵 Cash on Delivery')
+                            : ord.paymentVerified
+                            ? (isBn ? '✓ পেমেন্ট ভেরিফাইড' : '✓ Payment Verified')
+                            : (isBn ? '⏳ TrxID যাচাই বাকি' : '⏳ Verification Pending')
+                        }
+                      </span>
+                    </div>
+
+                    ${
+                      ord.paymentMethod !== 'cod'
+                        ? `<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:12px;margin-bottom:14px;font-size:13px;">
+                            <div style="font-size:12px;font-weight:800;margin-bottom:8px;color:${pm.color};">
+                              ${escHtml(pm.label)} — ${isBn ? 'বিস্তারিত লেনদেনের তথ্য' : 'Transaction Details'}
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:6px;">
+                              <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+                                <span style="color:var(--muted);">${isBn ? 'Transaction ID (TrxID):' : 'Transaction ID:'}</span>
+                                <strong class="font-mono" style="font-size:14px;color:var(--primary);">${escHtml(ord.trxId || (isBn ? 'দেওয়া হয়নি' : 'Not provided'))}</strong>
+                              </div>
+                              ${pm.accountNumber ? `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span style="color:var(--muted);">${isBn ? 'স্টোর রিসিভিং নম্বর:' : 'Store Account:'}</span><strong class="font-mono">${escHtml(pm.accountNumber)}</strong></div>` : ''}
+                              ${pm.accountType ? `<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;"><span style="color:var(--muted);">${isBn ? 'একাউন্ট ধরন:' : 'Account Type:'}</span><span>${escHtml(pm.accountType)}</span></div>` : ''}
+                            </div>
+                          </div>`
+                        : `<div style="background:var(--bg);border:1px solid var(--border);border-radius:10px;padding:11px 12px;margin-bottom:14px;font-size:12px;color:var(--ink-soft);">
+                            ${isBn ? `কাস্টমার পণ্য ডেলিভারি পাওয়ার পর নগদ <strong>${formatBDT(totalCalc)}</strong> পরিশোধ করবেন।` : `Customer will pay <strong>${formatBDT(totalCalc)}</strong> in cash upon delivery.`}
+                          </div>`
+                    }
+
+                    <div style="background:var(--surface-alt);border-radius:10px;padding:12px;font-size:13px;display:flex;flex-direction:column;gap:6px;">
+                      <div style="display:flex;justify-content:space-between;">
+                        <span>${isBn ? 'পণ্যের মূল্য (Subtotal)' : 'Subtotal'}</span>
+                        <span class="font-mono font-bold">${formatBDT(subtotalCalc)}</span>
+                      </div>
+                      <div style="display:flex;justify-content:space-between;">
+                        <span>${isBn ? 'ডেলিভারি চার্জ' : 'Delivery Charge'} (${escHtml(ord.district)})</span>
+                        <span class="font-mono">${delivCalc === 0 ? (isBn ? 'ফ্রি' : 'FREE') : formatBDT(delivCalc)}</span>
+                      </div>
+                      ${discCalc > 0 ? `<div style="display:flex;justify-content:space-between;color:var(--success);"><span>${isBn ? 'কুপন ছাড়' : 'Discount'}${ord.couponCode ? ` (${escHtml(ord.couponCode)})` : ''}</span><span class="font-mono">-${formatBDT(discCalc)}</span></div>` : ''}
+                      <div style="display:flex;justify-content:space-between;border-top:1px solid var(--border-strong);padding-top:8px;margin-top:4px;font-size:16px;font-weight:900;">
+                        <span>${isBn ? 'সর্বমোট মূল্য' : 'Grand Total'}</span>
+                        <span class="font-mono" style="color:var(--accent);">${formatBDT(totalCalc)}</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Ordered Products with Photos, Color & Size -->
+                <div class="admin-card">
+                  <h3 style="font-size:15px;font-weight:800;margin-bottom:12px;">
+                    🛍️ ${isBn ? `অর্ডারকৃত পণ্যসমূহ (${(ord.items || []).length}টি আইটেম)` : `Ordered Products (${(ord.items || []).length} items)`}
+                  </h3>
+                  <div style="display:flex;flex-direction:column;gap:10px;">
+                    ${(ord.items || [])
+                      .map((item, idx) => {
+                        const imgSrc = lookupProductImage(item.productId, item.image);
+                        const qty = Number(item.qty) || 1;
+                        const unitPrice = Number(item.unitPrice) || 0;
+                        return `
+                        <div class="order-item-card">
+                          <div class="order-item-thumb">
+                            ${renderImgTag(imgSrc, item.nameEn || item.nameBn || 'Product', '')}
+                          </div>
+                          <div style="flex:1;min-width:0;">
+                            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;">
+                              <div>
+                                <div style="font-size:14px;font-weight:800;">${idx + 1}. ${escHtml(isBn ? item.nameBn || item.nameEn : item.nameEn || item.nameBn)}</div>
+                                ${item.nameBn && item.nameEn ? `<div style="font-size:12px;color:var(--muted);">${escHtml(isBn ? item.nameEn : item.nameBn)}</div>` : ''}
+                                ${item.sku ? `<div class="font-mono" style="font-size:11px;color:var(--muted);margin-top:2px;">SKU: ${escHtml(item.sku)}</div>` : ''}
+                              </div>
+                              <div style="text-align:right;">
+                                <div class="font-mono" style="font-size:15px;font-weight:800;">${formatBDT(unitPrice * qty)}</div>
+                                <div class="font-mono" style="font-size:11px;color:var(--muted);">${formatBDT(unitPrice)} × ${qty}</div>
+                              </div>
+                            </div>
+                            <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                              <span class="pill-status" style="background:#e5e7eb;color:#111827;">🎨 ${isBn ? 'কালার:' : 'Color:'} ${escHtml(item.colorName || 'Default')}</span>
+                              <span class="pill-status" style="background:#dbeafe;color:#1e40af;">📏 ${isBn ? 'সাইজ:' : 'Size:'} ${escHtml(item.size || 'Free')}</span>
+                              <span class="pill-status" style="background:#fef3c7;color:#92400e;">📦 ${isBn ? 'পরিমাণ:' : 'Qty:'} ${qty}</span>
+                            </div>
+                          </div>
+                        </div>`;
+                      })
+                      .join('')}
+                  </div>
+                </div>
+
+                <!-- Branded Invoice Preview Actions -->
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <button type="button" id="ord-detail-back-bottom" class="btn-outline">← ${isBn ? 'সব অর্ডারে ফিরে যান' : 'Back to Orders List'}</button>
+                  <button type="button" id="ord-detail-print-bottom" class="btn-accent" style="padding:11px 20px;">🖨️ ${isBn ? 'ওয়েবসাইট লোগোসহ ইনভয়েস প্রিন্ট করুন' : 'Print Branded Invoice'}</button>
+                </div>
+
+              </div>
+            </div>
+          `;
+          page.classList.remove('hidden');
+
+          document.getElementById('ord-detail-back').onclick = closeAdminOrderDetailPage;
+          document.getElementById('ord-detail-back-bottom').onclick = closeAdminOrderDetailPage;
+          document.getElementById('ord-detail-close').onclick = closeAdminOrderDetailPage;
+          document.getElementById('ord-detail-print').onclick = () => printBrandedOrderInvoice(ord);
+          document.getElementById('ord-detail-print-bottom').onclick = () => printBrandedOrderInvoice(ord);
+
+          document.getElementById('ord-detail-save').onclick = async () => {
+            const nextStatus = document.getElementById('ord-detail-status').value;
+            const nextTrack = document.getElementById('ord-detail-track').value.trim();
+            const nextPayVer = document.getElementById('ord-detail-pay-ver').checked;
+            await persistOrderUpdate(ord, {
+              status: nextStatus,
+              trackingCode: nextTrack,
+              paymentVerified: nextPayVer,
+            });
+            showToast(isBn ? 'অর্ডারের স্ট্যাটাস ও তথ্য আপডেট হয়েছে!' : 'Order updated successfully!');
+            openAdminOrderDetailPage(ord.id);
+          };
+
+          document.getElementById('ord-detail-sf-btn').onclick = async () => {
+            const updated = await dispatchOrderToSteadfast(ord);
+            if (updated) openAdminOrderDetailPage(ord.id);
+          };
+        }
+
         function bindAdminTabEvents(tab) {
           if (tab === 'orders') {
+            document.getElementById('adm-orders-refresh')?.addEventListener('click', async () => {
+              await refreshAdminDataFromFirestore();
+              renderAdminDashboard();
+              showToast(state.lang === 'bn' ? 'অর্ডার তালিকা রিফ্রেশ হয়েছে!' : 'Orders refreshed!');
+            });
+            document.getElementById('adm-order-search')?.addEventListener('input', (e) => {
+              state.adminOrderSearch = e.target.value;
+              const cursorPos = e.target.selectionStart || 0;
+              renderAdminDashboard();
+              const nextInp = document.getElementById('adm-order-search');
+              if (nextInp) {
+                nextInp.focus();
+                try { nextInp.setSelectionRange(cursorPos, cursorPos); } catch {}
+              }
+            });
+            document.querySelectorAll('[data-ord-filter]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                state.adminOrderFilter = btn.getAttribute('data-ord-filter') || 'all';
+                renderAdminDashboard();
+              });
+            });
+            document.querySelectorAll('[data-ord-open]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                openAdminOrderDetailPage(btn.getAttribute('data-ord-open'));
+              });
+            });
             document.querySelectorAll('[data-ord-status]').forEach((sel) => {
               sel.addEventListener('change', async () => {
                 const oid = sel.getAttribute('data-ord-status');
-                const o = state.adminOrders.find((x) => x.id === oid);
-                if (o) o.status = sel.value;
-                saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
-                if (state.fb) {
-                  try {
-                    await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'orders', oid), { status: sel.value });
-                  } catch {}
-                }
-                showToast('Order status updated!');
+                const o = state.adminOrders.find((x) => x.id === oid || x.orderId === oid);
+                if (!o) return;
+                await persistOrderUpdate(o, { status: sel.value });
+                showToast(state.lang === 'bn' ? 'অর্ডার স্ট্যাটাস আপডেট হয়েছে!' : 'Order status updated!');
+                renderAdminDashboard();
               });
             });
             document.querySelectorAll('[data-sf-dispatch]').forEach((btn) => {
               btn.addEventListener('click', async () => {
                 const oid = btn.getAttribute('data-sf-dispatch');
-                const o = state.adminOrders.find((x) => x.id === oid);
-                if (!o) return;
-                const workerUrl = state.snapshot.config?.shipping?.workerUrl || '';
-                try {
-                  const r = await fetch('/api/admin/steadfast/create-order', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      invoice: o.orderId,
-                      recipient_name: o.customerName,
-                      recipient_phone: o.customerPhone,
-                      recipient_address: `${o.address}, ${o.district}`,
-                      cod_amount: o.paymentMethod === 'cod' ? o.totalAmount : 0,
-                      workerUrl,
-                    }),
-                  });
-                  const d = await r.json();
-                  if (d?.consignment?.tracking_code) {
-                    o.trackingCode = d.consignment.tracking_code;
-                    o.status = 'shipped';
-                    saveJson(LOCAL_ORDERS_KEY, state.adminOrders);
-                    showToast('Steadfast tracking: ' + o.trackingCode);
-                    renderAdminDashboard();
-                  } else {
-                    showToast(d?.error || 'Configure Steadfast keys or Cloudflare Worker first');
-                  }
-                } catch {
-                  showToast('Configure Cloudflare Worker URL in Shipping tab for static dispatch');
-                }
+                const o = state.adminOrders.find((x) => x.id === oid || x.orderId === oid);
+                const updated = await dispatchOrderToSteadfast(o);
+                if (updated) renderAdminDashboard();
               });
             });
             document.querySelectorAll('[data-ord-invoice]').forEach((btn) => {
               btn.addEventListener('click', () => {
-                const o = state.adminOrders.find((x) => x.id === btn.getAttribute('data-ord-invoice'));
-                if (!o) return;
-                const inv = document.getElementById('invoice-print-area');
-                inv.classList.remove('hidden');
-                inv.innerHTML = `
-                  <h2>${escHtml(state.snapshot.config.brandName)} — INVOICE</h2>
-                  <p>Order: ${escHtml(o.orderId)} | Date: ${escHtml(o.createdAt || '')}</p>
-                  <p>Customer: ${escHtml(o.customerName)} (${escHtml(o.customerPhone)})</p>
-                  <p>Address: ${escHtml(o.address)}, ${escHtml(o.district)}</p>
-                  <hr/>
-                  ${(o.items || []).map((i) => `<p>${escHtml(i.nameEn)} (${escHtml(i.colorName)}/${escHtml(i.size)}) × ${i.qty} = ${formatBDT(i.unitPrice * i.qty)}</p>`).join('')}
-                  <h3>Total: ${formatBDT(o.totalAmount)} (${escHtml(o.paymentMethod)})</h3>
-                `;
-                window.print();
-                inv.classList.add('hidden');
+                const oid = btn.getAttribute('data-ord-invoice');
+                const o = state.adminOrders.find((x) => x.id === oid || x.orderId === oid);
+                if (o) printBrandedOrderInvoice(o);
               });
             });
           }
@@ -6353,19 +7436,90 @@
             });
           }
 
+          if (tab === 'overview') {
+            document.getElementById('adm-ov-go-qa')?.addEventListener('click', () => {
+              state.adminTab = 'questions';
+              renderAdminDashboard({ resetScroll: true });
+            });
+            document.getElementById('adm-ov-go-orders')?.addEventListener('click', () => {
+              state.adminTab = 'orders';
+              renderAdminDashboard({ resetScroll: true });
+            });
+            document.querySelectorAll('[data-ord-open]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                openAdminOrderDetailPage(btn.getAttribute('data-ord-open'));
+              });
+            });
+          }
+
           if (tab === 'questions') {
+            document.getElementById('adm-qa-refresh')?.addEventListener('click', async () => {
+              await refreshAdminDataFromFirestore();
+              renderAdminDashboard();
+              showToast(state.lang === 'bn' ? 'প্রশ্ন তালিকা আপডেট করা হয়েছে!' : 'Questions refreshed!');
+            });
+            document.querySelectorAll('[data-qa-filter]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                state.adminQuestionFilter = btn.getAttribute('data-qa-filter') || 'all';
+                renderAdminDashboard();
+              });
+            });
             document.querySelectorAll('[data-save-qa]').forEach((b) => {
               b.addEventListener('click', async () => {
                 const qid = b.getAttribute('data-save-qa');
-                const ans = document.getElementById('qa-ans-' + qid).value.trim();
+                const ans = (document.getElementById('qa-ans-' + qid)?.value || '').trim();
                 const q = state.adminQuestions.find((x) => x.id === qid);
-                if (q) q.answer = ans;
-                if (state.fb) {
+                if (q) {
+                  q.answer = ans;
+                  q.status = ans ? 'answered' : 'pending';
+                  q.updatedAt = new Date().toISOString();
+                }
+                saveJson(LOCAL_QUESTIONS_KEY, state.adminQuestions);
+                if (state.adminToken) {
                   try {
-                    await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'product_questions', qid), { answer: ans });
+                    await fetch(`/api/admin/questions/${encodeURIComponent(qid)}`, {
+                      method: 'PATCH',
+                      headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${state.adminToken}`,
+                      },
+                      body: JSON.stringify({ answer: ans }),
+                    });
                   } catch {}
                 }
-                showToast('Reply saved!');
+                if (state.fb) {
+                  try {
+                    await state.fb.fsMod.updateDoc(state.fb.fsMod.doc(state.fb.db, 'product_questions', qid), {
+                      answer: ans,
+                      status: ans ? 'answered' : 'pending',
+                      updatedAt: state.fb.fsMod.serverTimestamp(),
+                    });
+                  } catch {}
+                }
+                showToast(state.lang === 'bn' ? 'উত্তর সফলভাবে সেভ হয়েছে!' : 'Reply saved!');
+                renderAdminDashboard();
+              });
+            });
+            document.querySelectorAll('[data-del-qa]').forEach((b) => {
+              b.addEventListener('click', async () => {
+                const qid = b.getAttribute('data-del-qa');
+                state.adminQuestions = state.adminQuestions.filter((x) => x.id !== qid);
+                saveJson(LOCAL_QUESTIONS_KEY, state.adminQuestions);
+                if (state.adminToken) {
+                  try {
+                    await fetch(`/api/admin/questions/${encodeURIComponent(qid)}`, {
+                      method: 'DELETE',
+                      headers: { Authorization: `Bearer ${state.adminToken}` },
+                    });
+                  } catch {}
+                }
+                if (state.fb) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'product_questions', qid));
+                  } catch {}
+                }
+                showToast(state.lang === 'bn' ? 'প্রশ্ন মুছে ফেলা হয়েছে!' : 'Question deleted!');
+                renderAdminDashboard();
               });
             });
           }

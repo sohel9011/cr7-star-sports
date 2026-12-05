@@ -297,6 +297,24 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["id", "subject", "body", "status", "createdAt"]
+    },
+    "ProductQuestion": {
+      "title": "ProductQuestion",
+      "description": "Customer product or general store question with admin reply.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "productName": { "type": "string", "maxLength": 200 },
+        "userId": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorName": { "type": "string", "maxLength": 100 },
+        "question": { "type": "string", "maxLength": 1000 },
+        "answer": { "type": "string", "maxLength": 2000 },
+        "status": { "type": "string", "enum": ["pending", "answered"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "productId", "userId", "authorName", "question", "answer", "status", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -363,6 +381,10 @@
     "/newsletter_campaigns/{campaignId}": {
       "schema": { "$ref": "#/entities/NewsletterCampaign" },
       "description": "Admin newsletter broadcast drafts and history."
+    },
+    "/product_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/ProductQuestion" },
+      "description": "Customer questions and admin answers."
     }
   }
 }

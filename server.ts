@@ -14,6 +14,8 @@ const PUBLIC_DIR = path.resolve(ROOT_DIR, 'public');
 const CATALOG_FILE = path.resolve(PUBLIC_DIR, 'catalog.json');
 const ADMIN_AUTH_FILE = path.resolve(DATA_DIR, 'admin-auth.json');
 const FB_CONFIG_FILE = path.resolve(DATA_DIR, 'facebook-config.json');
+const QUESTIONS_FILE = path.resolve(DATA_DIR, 'customer-questions.json');
+const ORDERS_FILE = path.resolve(DATA_DIR, 'orders.json');
 const FIREBASE_CONFIG_FILE = path.resolve(ROOT_DIR, 'firebase-applet-config.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -141,6 +143,138 @@ function readFacebookConfig(): FacebookConfigRecord {
 
 function writeFacebookConfig(record: FacebookConfigRecord): void {
   fs.writeFileSync(FB_CONFIG_FILE, JSON.stringify(record, null, 2), 'utf-8');
+}
+
+interface CustomerQuestionRecord {
+  id: string;
+  productId: string;
+  productName: string;
+  userId: string;
+  authorName: string;
+  customerPhone?: string;
+  question: string;
+  answer: string;
+  status: 'pending' | 'answered';
+  createdAt: string;
+  updatedAt: string;
+}
+
+function readCustomerQuestions(): CustomerQuestionRecord[] {
+  try {
+    if (fs.existsSync(QUESTIONS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(QUESTIONS_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed as CustomerQuestionRecord[];
+    }
+  } catch {
+    // ignore corrupt file
+  }
+  return [];
+}
+
+function writeCustomerQuestions(list: CustomerQuestionRecord[]): void {
+  fs.writeFileSync(QUESTIONS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+}
+
+function toPublicQuestion(q: CustomerQuestionRecord): Omit<CustomerQuestionRecord, 'customerPhone'> {
+  return {
+    id: q.id,
+    productId: q.productId,
+    productName: q.productName,
+    userId: q.userId,
+    authorName: q.authorName,
+    question: q.question,
+    answer: q.answer,
+    status: q.status,
+    createdAt: q.createdAt,
+    updatedAt: q.updatedAt,
+  };
+}
+
+interface OrderLineItemRecord {
+  productId: string;
+  sku: string;
+  nameEn: string;
+  nameBn: string;
+  colorName: string;
+  size: string;
+  qty: number;
+  unitPrice: number;
+  image: string;
+}
+
+interface StoredOrderRecord {
+  id: string;
+  orderId: string;
+  userId: string;
+  isGuest: boolean;
+  customerEmail: string;
+  customerName: string;
+  customerPhone: string;
+  district: string;
+  address: string;
+  note: string;
+  paymentMethod: string;
+  paymentAccountNumber: string;
+  paymentAccountType: string;
+  trxId: string;
+  paymentVerified: boolean;
+  couponCode: string;
+  discountAmount: number;
+  subtotal: number;
+  deliveryCharge: number;
+  totalAmount: number;
+  status: string;
+  courierStatus: string;
+  consignmentId: string;
+  trackingCode: string;
+  items: OrderLineItemRecord[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+const ALLOWED_ORDER_STATUSES = new Set([
+  'pending',
+  'confirmed',
+  'packed',
+  'processing',
+  'shipped',
+  'delivered',
+  'cancelled',
+]);
+
+const ALLOWED_PAYMENT_METHODS = new Set(['cod', 'bkash', 'nagad', 'rocket', 'bank']);
+
+function readStoredOrders(): StoredOrderRecord[] {
+  try {
+    if (fs.existsSync(ORDERS_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(ORDERS_FILE, 'utf-8'));
+      if (Array.isArray(parsed)) return parsed as StoredOrderRecord[];
+    }
+  } catch {
+    // ignore corrupt orders file
+  }
+  return [];
+}
+
+function writeStoredOrders(list: StoredOrderRecord[]): void {
+  fs.writeFileSync(ORDERS_FILE, JSON.stringify(list, null, 2), 'utf-8');
+}
+
+function toPublicOrderTracking(o: StoredOrderRecord) {
+  return {
+    orderId: o.orderId,
+    status: o.status,
+    trackingCode: o.trackingCode || '',
+    consignmentId: o.consignmentId || '',
+    courierStatus: o.courierStatus || '',
+    district: o.district || '',
+    totalAmount: o.totalAmount,
+    itemCount: Array.isArray(o.items) ? o.items.reduce((s, it) => s + (Number(it.qty) || 1), 0) : 0,
+    paymentMethod: o.paymentMethod,
+    paymentVerified: Boolean(o.paymentVerified),
+    createdAt: o.createdAt,
+    updatedAt: o.updatedAt,
+  };
 }
 
 function signAdminToken(subject: string, method: 'passcode' | 'google'): string {
@@ -668,6 +802,212 @@ async function startServer() {
       console.error('Facebook auto-post error:', err);
       res.status(502).json({ error: 'Facebook auto-post failed.' });
     }
+  });
+
+  // Customer Questions & Answers (Public Submit + Public Product View + Admin Inbox)
+  app.get('/api/questions', (req, res) => {
+    const productId = typeof req.query.productId === 'string' ? req.query.productId.trim() : '';
+    const all = readCustomerQuestions();
+    const filtered = productId ? all.filter((q) => q.productId === productId) : all;
+    const sorted = [...filtered].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    res.json({ questions: sorted.map(toPublicQuestion) });
+  });
+
+  app.post('/api/questions', (req, res) => {
+    const body = req.body || {};
+    const authorName = typeof body.authorName === 'string' ? body.authorName.trim().slice(0, 100) : '';
+    const questionText = typeof body.question === 'string' ? body.question.trim().slice(0, 1000) : '';
+    const rawProductId = typeof body.productId === 'string' ? body.productId.trim() : 'general';
+    const productId = (rawProductId.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'general').slice(0, 128);
+    const productName = typeof body.productName === 'string' ? body.productName.trim().slice(0, 200) : 'সাধারণ জিজ্ঞাসা';
+    const customerPhone = typeof body.customerPhone === 'string' ? body.customerPhone.trim().slice(0, 32) : '';
+    const rawUserId = typeof body.userId === 'string' ? body.userId.trim() : 'guest';
+    const userId = (rawUserId.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'guest').slice(0, 128);
+    const rawId = typeof body.id === 'string' ? body.id.trim() : `qa_${Date.now()}`;
+    const id = (rawId.replace(/[^a-zA-Z0-9_\-]/g, '_') || `qa_${Date.now()}`).slice(0, 128);
+
+    if (authorName.length < 1 || questionText.length < 2) {
+      res.status(400).json({ error: 'Name and question are required.' });
+      return;
+    }
+
+    const now = new Date().toISOString();
+    const record: CustomerQuestionRecord = {
+      id,
+      productId,
+      productName,
+      userId,
+      authorName,
+      customerPhone: customerPhone || undefined,
+      question: questionText,
+      answer: '',
+      status: 'pending',
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const existingList = readCustomerQuestions().filter((x) => x.id !== record.id);
+    existingList.unshift(record);
+    writeCustomerQuestions(existingList.slice(0, 500));
+    res.json({ ok: true, question: toPublicQuestion(record) });
+  });
+
+  app.get('/api/admin/questions', requireAdminAuth, (_req, res) => {
+    const sorted = [...readCustomerQuestions()].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    res.json({ questions: sorted });
+  });
+
+  app.patch('/api/admin/questions/:id', requireAdminAuth, (req, res) => {
+    const qid = String(req.params.id || '').trim();
+    const answer = typeof req.body?.answer === 'string' ? req.body.answer.trim().slice(0, 2000) : '';
+    const list = readCustomerQuestions();
+    const idx = list.findIndex((q) => q.id === qid);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Question not found.' });
+      return;
+    }
+    list[idx] = {
+      ...list[idx],
+      answer,
+      status: answer ? 'answered' : 'pending',
+      updatedAt: new Date().toISOString(),
+    };
+    writeCustomerQuestions(list);
+    res.json({ ok: true, question: list[idx] });
+  });
+
+  app.delete('/api/admin/questions/:id', requireAdminAuth, (req, res) => {
+    const qid = String(req.params.id || '').trim();
+    const list = readCustomerQuestions();
+    const next = list.filter((q) => q.id !== qid);
+    writeCustomerQuestions(next);
+    res.json({ ok: true });
+  });
+
+  // Orders Persistence & Admin Order Management
+  app.post('/api/orders', (req, res) => {
+    const body = req.body || {};
+    const customerName = typeof body.customerName === 'string' ? body.customerName.trim().slice(0, 120) : '';
+    const customerPhone = typeof body.customerPhone === 'string' ? body.customerPhone.trim().slice(0, 32) : '';
+    const district = typeof body.district === 'string' ? body.district.trim().slice(0, 80) : '';
+    const address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : '';
+    const rawItems = Array.isArray(body.items) ? body.items : [];
+
+    if (customerName.length < 2 || customerPhone.length < 6 || !district || address.length < 3 || rawItems.length === 0) {
+      res.status(400).json({ error: 'Valid customer details and at least one item are required.' });
+      return;
+    }
+
+    const rawId = typeof body.orderId === 'string' ? body.orderId.trim() : `CR7-${Date.now().toString().slice(-6)}`;
+    const safeOrderId = (rawId.replace(/[^a-zA-Z0-9_\-]/g, '') || `CR7-${Date.now()}`).slice(0, 64);
+    const paymentMethodRaw = typeof body.paymentMethod === 'string' ? body.paymentMethod.trim().toLowerCase() : 'cod';
+    const paymentMethod = ALLOWED_PAYMENT_METHODS.has(paymentMethodRaw) ? paymentMethodRaw : 'cod';
+    const rawUserId = typeof body.userId === 'string' ? body.userId.trim() : 'guest';
+    const userId = (rawUserId.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'guest').slice(0, 128);
+
+    const items: OrderLineItemRecord[] = rawItems.slice(0, 50).map((it: Record<string, unknown>) => ({
+      productId: String(it?.productId || '').slice(0, 128),
+      sku: String(it?.sku || '').slice(0, 64),
+      nameEn: String(it?.nameEn || '').slice(0, 160),
+      nameBn: String(it?.nameBn || '').slice(0, 200),
+      colorName: String(it?.colorName || '').slice(0, 80),
+      size: String(it?.size || '').slice(0, 40),
+      qty: Math.max(1, Math.min(999, Math.round(Number(it?.qty) || 1))),
+      unitPrice: Math.max(0, Number(it?.unitPrice) || 0),
+      image: typeof it?.image === 'string' && !/^javascript:/i.test(it.image.trim()) ? it.image.trim().slice(0, 250000) : '',
+    }));
+
+    const now = new Date().toISOString();
+    const record: StoredOrderRecord = {
+      id: safeOrderId,
+      orderId: safeOrderId,
+      userId,
+      isGuest: userId === 'guest',
+      customerEmail: typeof body.customerEmail === 'string' ? body.customerEmail.trim().slice(0, 160) : '',
+      customerName,
+      customerPhone,
+      district,
+      address,
+      note: typeof body.note === 'string' ? body.note.trim().slice(0, 400) : '',
+      paymentMethod,
+      paymentAccountNumber: typeof body.paymentAccountNumber === 'string' ? body.paymentAccountNumber.trim().slice(0, 120) : '',
+      paymentAccountType: typeof body.paymentAccountType === 'string' ? body.paymentAccountType.trim().slice(0, 80) : '',
+      trxId: typeof body.trxId === 'string' ? body.trxId.trim().slice(0, 100) : '',
+      paymentVerified: false,
+      couponCode: typeof body.couponCode === 'string' ? body.couponCode.trim().slice(0, 40) : '',
+      discountAmount: Math.max(0, Number(body.discountAmount) || 0),
+      subtotal: Math.max(0, Number(body.subtotal) || 0),
+      deliveryCharge: Math.max(0, Number(body.deliveryCharge) || 0),
+      totalAmount: Math.max(0, Number(body.totalAmount) || 0),
+      status: 'pending',
+      courierStatus: typeof body.courierStatus === 'string' ? body.courierStatus.trim().slice(0, 80) : 'not_dispatched',
+      consignmentId: typeof body.consignmentId === 'string' ? body.consignmentId.trim().slice(0, 80) : '',
+      trackingCode: typeof body.trackingCode === 'string' ? body.trackingCode.trim().slice(0, 80) : '',
+      items,
+      createdAt: typeof body.createdAt === 'string' ? body.createdAt.slice(0, 40) : now,
+      updatedAt: now,
+    };
+
+    const existing = readStoredOrders().filter((o) => o.orderId !== record.orderId && o.id !== record.id);
+    existing.unshift(record);
+    writeStoredOrders(existing.slice(0, 1000));
+    res.json({ ok: true, order: toPublicOrderTracking(record) });
+  });
+
+  app.get('/api/orders/track/:code', (req, res) => {
+    const code = String(req.params.code || '').trim();
+    if (!code) {
+      res.status(400).json({ error: 'Order ID or tracking code is required.' });
+      return;
+    }
+    const all = readStoredOrders();
+    const found = all.find(
+      (o) =>
+        o.orderId.toLowerCase() === code.toLowerCase() ||
+        o.id.toLowerCase() === code.toLowerCase() ||
+        (o.trackingCode && o.trackingCode.toLowerCase() === code.toLowerCase())
+    );
+    if (!found) {
+      res.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    res.json({ ok: true, tracking: toPublicOrderTracking(found) });
+  });
+
+  app.get('/api/admin/orders', requireAdminAuth, (_req, res) => {
+    const sorted = [...readStoredOrders()].sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+    res.json({ orders: sorted });
+  });
+
+  app.patch('/api/admin/orders/:id', requireAdminAuth, (req, res) => {
+    const oid = String(req.params.id || '').trim();
+    const list = readStoredOrders();
+    const idx = list.findIndex((o) => o.id === oid || o.orderId === oid);
+    if (idx < 0) {
+      res.status(404).json({ error: 'Order not found.' });
+      return;
+    }
+    const body = req.body || {};
+    const curr = list[idx];
+    const nextStatus = typeof body.status === 'string' && ALLOWED_ORDER_STATUSES.has(body.status.trim()) ? body.status.trim() : curr.status;
+    list[idx] = {
+      ...curr,
+      status: nextStatus,
+      paymentVerified: typeof body.paymentVerified === 'boolean' ? body.paymentVerified : curr.paymentVerified,
+      trackingCode: typeof body.trackingCode === 'string' ? body.trackingCode.trim().slice(0, 80) : curr.trackingCode,
+      consignmentId: typeof body.consignmentId === 'string' ? body.consignmentId.trim().slice(0, 80) : curr.consignmentId,
+      courierStatus: typeof body.courierStatus === 'string' ? body.courierStatus.trim().slice(0, 80) : curr.courierStatus,
+      updatedAt: new Date().toISOString(),
+    };
+    writeStoredOrders(list);
+    res.json({ ok: true, order: list[idx] });
+  });
+
+  app.delete('/api/admin/orders/:id', requireAdminAuth, (req, res) => {
+    const oid = String(req.params.id || '').trim();
+    const next = readStoredOrders().filter((o) => o.id !== oid && o.orderId !== oid);
+    writeStoredOrders(next);
+    res.json({ ok: true });
   });
 
   // Vite middleware in dev, static dist in production

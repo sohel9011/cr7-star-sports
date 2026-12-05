@@ -328,6 +328,21 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidProductQuestion(data) {
+      return data.keys().hasAll(['id', 'productId', 'userId', 'authorName', 'question', 'answer', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'productId', 'productName', 'userId', 'authorName', 'question', 'answer', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        isValidId(data.productId) &&
+        (!('productName' in data) || isValidString(data.productName, 0, 200)) &&
+        isValidId(data.userId) &&
+        isValidString(data.authorName, 1, 100) &&
+        isValidString(data.question, 2, 1000) &&
+        isValidString(data.answer, 0, 2000) &&
+        (data.status == 'pending' || data.status == 'answered') &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
     // 4. Collection Rules
     match /test/connection {
       allow get: if true;
@@ -517,6 +532,33 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(campaignId) && isValidNewsletterCampaign(incoming()) && incoming().createdAt == request.time;
       allow update, delete: if isAdmin() && isValidId(campaignId);
+    }
+
+    match /product_questions/{questionId} {
+      allow get: if isValidId(questionId);
+      allow list: if true;
+      allow create: if isValidId(questionId) &&
+        isValidProductQuestion(incoming()) &&
+        incoming().id == questionId &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            incoming().answer == '' &&
+            incoming().status == 'pending' &&
+            ((isVerified() && incoming().userId == request.auth.uid) || incoming().userId == 'guest')
+          )
+        );
+      allow update: if isAdmin() &&
+        isValidId(questionId) &&
+        isValidProductQuestion(incoming()) &&
+        incoming().id == existing().id &&
+        incoming().productId == existing().productId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if isAdmin() && isValidId(questionId);
     }
   }
 }
