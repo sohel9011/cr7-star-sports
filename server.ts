@@ -211,6 +211,7 @@ interface StoredOrderRecord {
   customerName: string;
   customerPhone: string;
   district: string;
+  thana: string;
   address: string;
   note: string;
   paymentMethod: string;
@@ -268,6 +269,7 @@ function toPublicOrderTracking(o: StoredOrderRecord) {
     consignmentId: o.consignmentId || '',
     courierStatus: o.courierStatus || '',
     district: o.district || '',
+    thana: o.thana || '',
     totalAmount: o.totalAmount,
     itemCount: Array.isArray(o.items) ? o.items.reduce((s, it) => s + (Number(it.qty) || 1), 0) : 0,
     paymentMethod: o.paymentMethod,
@@ -890,6 +892,7 @@ async function startServer() {
     const customerName = typeof body.customerName === 'string' ? body.customerName.trim().slice(0, 120) : '';
     const customerPhone = typeof body.customerPhone === 'string' ? body.customerPhone.trim().slice(0, 32) : '';
     const district = typeof body.district === 'string' ? body.district.trim().slice(0, 80) : '';
+    const thana = typeof body.thana === 'string' ? body.thana.trim().slice(0, 80) : '';
     const address = typeof body.address === 'string' ? body.address.trim().slice(0, 500) : '';
     const rawItems = Array.isArray(body.items) ? body.items : [];
 
@@ -927,6 +930,7 @@ async function startServer() {
       customerName,
       customerPhone,
       district,
+      thana,
       address,
       note: typeof body.note === 'string' ? body.note.trim().slice(0, 400) : '',
       paymentMethod,

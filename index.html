@@ -1708,14 +1708,41 @@
         }
       }
 
+      /* Dedicated Full-Page Admin Mode (Hides Storefront Completely) */
+      body.admin-page-open #announcement-bar,
+      body.admin-page-open .site-header,
+      body.admin-page-open #app-main,
+      body.admin-page-open #compare-bar,
+      body.admin-page-open #site-footer,
+      body.admin-page-open #floating-social-dock,
+      body.admin-page-open #pdp-modal,
+      body.admin-page-open #mobile-drawer,
+      body.admin-page-open #cart-drawer {
+        display: none !important;
+      }
+
+      body.admin-page-open {
+        overflow: hidden;
+        background: var(--bg);
+      }
+
+      #admin-login-modal.modal-backdrop {
+        background: #0f172a;
+        backdrop-filter: none;
+      }
+
       /* Admin Dashboard Overlay & Slide-Out Side Drawer */
       .admin-fullscreen {
         position: fixed;
         inset: 0;
+        width: 100%;
+        height: 100%;
+        min-height: 100dvh;
         z-index: 80;
         background: var(--bg);
         display: flex;
         flex-direction: column;
+        overflow: hidden;
       }
 
       .admin-shell {
@@ -4539,8 +4566,12 @@
                     </select>
                   </div>
                   <div class="field-group">
+                    <label class="field-label">${isBn ? 'থানা / উপজেলা *' : 'Thana / Upazila *'}</label>
+                    <input id="chk-thana" class="input-control" required value="${escHtml(defaultAddr.thana || '')}" placeholder="${isBn ? 'আপনার থানার নাম লিখুন (যেমন: বনানী, মিরপুর, কোতোয়ালি...)' : 'Enter your Thana / Upazila'}" />
+                  </div>
+                  <div class="field-group">
                     <label class="field-label">${isBn ? 'সম্পূর্ণ ডেলিভারি ঠিকানা *' : 'Full Street Address *'}</label>
-                    <textarea id="chk-address" class="input-control" rows="2" required placeholder="${isBn ? 'বাড়ি নং, রোড, এলাকা/থানা...' : 'House, Road, Area/Thana...'}">${escHtml(defaultAddr.address || '')}</textarea>
+                    <textarea id="chk-address" class="input-control" rows="2" required placeholder="${isBn ? 'বাড়ি নং, রোড, এলাকা/গ্রাম...' : 'House, Road, Area...'}">${escHtml(defaultAddr.address || '')}</textarea>
                   </div>
                   <div class="field-group">
                     <label class="field-label">${isBn ? 'অর্ডার নোট (ঐচ্ছিক)' : 'Order Note (Optional)'}</label>
@@ -4633,6 +4664,8 @@
             document.getElementById('chk-name').value = a.name || '';
             document.getElementById('chk-phone').value = a.phone || '';
             document.getElementById('chk-district').value = a.district || 'Dhaka';
+            const thanaInput = document.getElementById('chk-thana');
+            if (thanaInput) thanaInput.value = a.thana || '';
             document.getElementById('chk-address').value = a.address || '';
             refreshTotals();
           });
@@ -4690,6 +4723,7 @@
             }
             const name = document.getElementById('chk-name').value.trim();
             const district = document.getElementById('chk-district').value;
+            const thana = document.getElementById('chk-thana')?.value.trim() || '';
             const address = document.getElementById('chk-address').value.trim();
             const note = document.getElementById('chk-note').value.trim();
             const paymentMethod = document.querySelector('input[name="chk-pay"]:checked')?.value || 'cod';
@@ -4711,6 +4745,7 @@
               customerName: name,
               customerPhone: phone,
               district,
+              thana,
               address,
               note,
               paymentMethod,
@@ -4752,7 +4787,7 @@
                     invoice: orderId,
                     recipient_name: name,
                     recipient_phone: phone,
-                    recipient_address: `${address}, ${district}`,
+                    recipient_address: `${address}${thana ? ', ' + thana : ''}, ${district}`,
                     cod_amount: paymentMethod === 'cod' ? grandTotal : 0,
                     note: note || 'CR7 STAR SPORTS Order',
                     workerUrl: cfg.shipping?.workerUrl || '',
@@ -4796,7 +4831,7 @@
                   phone,
                   email: orderObj.customerEmail,
                   district,
-                  address,
+                  address: thana ? `${address}, ${thana}` : address,
                   note,
                   items: orderObj.items,
                   subtotal,
@@ -4860,8 +4895,8 @@
             .join(', ');
           const waConfirmMsg = encodeURIComponent(
             isBn
-              ? `নতুন অর্ডার কনফার্মেশন\nঅর্ডার আইডি: ${order.orderId}\nপণ্য: ${itemList}\nমোট: ${formatBDT(order.totalAmount)}\nজেলা: ${order.district}`
-              : `Order Confirmation\nOrder ID: ${order.orderId}\nItems: ${itemList}\nTotal: ${formatBDT(order.totalAmount)}\nDistrict: ${order.district}`
+              ? `নতুন অর্ডার কনফার্মেশন\nঅর্ডার আইডি: ${order.orderId}\nপণ্য: ${itemList}\nমোট: ${formatBDT(order.totalAmount)}\nজেলা: ${order.district}${order.thana ? `\nথানা: ${order.thana}` : ''}`
+              : `Order Confirmation\nOrder ID: ${order.orderId}\nItems: ${itemList}\nTotal: ${formatBDT(order.totalAmount)}\nDistrict: ${order.district}${order.thana ? `\nThana: ${order.thana}` : ''}`
           );
           const fbShareQuote = isBn
             ? `আমি মাত্র CR7 STAR SPORTS থেকে "${itemList}" অর্ডার করেছি! (${formatBDT(order.totalAmount)})`
@@ -4993,7 +5028,7 @@
                 </div>
                 ${
                   record
-                    ? `${record.customerName ? `<div>${escHtml(record.customerName)} · ${escHtml(record.district)}</div>` : `<div>${isBn ? 'জেলা:' : 'District:'} ${escHtml(record.district)}</div>`}
+                    ? `${record.customerName ? `<div>${escHtml(record.customerName)} · ${escHtml(record.thana ? record.thana + ', ' : '')}${escHtml(record.district)}</div>` : `<div>${isBn ? 'জেলা:' : 'District:'} ${escHtml(record.thana ? record.thana + ', ' : '')}${escHtml(record.district)}</div>`}
                        ${record.address ? `<div style="margin-top:4px;color:var(--muted);">${escHtml(record.address)}</div>` : ''}
                        <div style="margin-top:8px;font-weight:700;">${isBn ? 'মোট:' : 'Total:'} ${formatBDT(record.totalAmount)}</div>
                        ${record.trackingCode ? `<div style="margin-top:4px;" class="font-mono">Steadfast Code: <strong>${escHtml(record.trackingCode)}</strong></div>` : ''}`
@@ -5110,7 +5145,7 @@
                           ${state.savedAddresses
                             .map(
                               (a, idx) => `<div style="border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;margin-bottom:8px;display:flex;justify-content:space-between;">
-                                <div><strong>${escHtml(a.name)}</strong> (${escHtml(a.district)})<div>${escHtml(a.address)} · ${escHtml(a.phone)}</div></div>
+                                <div><strong>${escHtml(a.name)}</strong> (${escHtml(a.thana ? a.thana + ', ' : '')}${escHtml(a.district)})<div>${escHtml(a.address)} · ${escHtml(a.phone)}</div></div>
                                 <button type="button" data-del-addr="${idx}" style="color:var(--danger);">🗑️</button>
                               </div>`
                             )
@@ -5121,6 +5156,7 @@
                             <select id="addr-dist" class="input-control" style="margin-bottom:6px;">
                               ${BD_DISTRICTS.map((d) => `<option value="${escHtml(d.en)}">${isBn ? d.bn : d.en}</option>`).join('')}
                             </select>
+                            <input id="addr-thana" class="input-control" style="margin-bottom:6px;" placeholder="${isBn ? 'থানা / উপজেলা' : 'Thana / Upazila'}" required />
                             <input id="addr-text" class="input-control" style="margin-bottom:6px;" placeholder="${isBn ? 'সম্পূর্ণ ঠিকানা' : 'Full address'}" required />
                             <button type="submit" class="btn-primary" style="width:100%;font-size:12px;">+ ${isBn ? 'ঠিকানা সেভ করুন' : 'Save Address'}</button>
                           </form>
@@ -5176,6 +5212,7 @@
               name: document.getElementById('addr-name').value.trim(),
               phone: document.getElementById('addr-phone').value.trim(),
               district: document.getElementById('addr-dist').value,
+              thana: document.getElementById('addr-thana')?.value.trim() || '',
               address: document.getElementById('addr-text').value.trim(),
             });
             if (state.fb && state.user) {
@@ -5247,8 +5284,12 @@
               </div>
             </div>
           `;
+          document.body.classList.add('admin-page-open');
           modal.classList.remove('hidden');
-          document.getElementById('adm-login-close').onclick = () => modal.classList.add('hidden');
+          document.getElementById('adm-login-close').onclick = () => {
+            modal.classList.add('hidden');
+            document.body.classList.remove('admin-page-open');
+          };
           document.getElementById('adm-passcode-form').onsubmit = async (e) => {
             e.preventDefault();
             const pass = document.getElementById('adm-pass-input').value.trim();
@@ -5325,7 +5366,10 @@
         }
 
         async function openAdminDashboard() {
-          document.getElementById('admin-dashboard-modal').classList.remove('hidden');
+          document.body.classList.add('admin-page-open');
+          const wrap = document.getElementById('admin-dashboard-modal');
+          wrap.classList.remove('hidden');
+          renderAdminDashboard({ resetScroll: true });
           await refreshAdminDataFromFirestore();
           renderAdminDashboard();
         }
@@ -5494,7 +5538,14 @@
 
           document.getElementById('adm-close-btn').onclick = () => {
             state.adminDrawerOpen = false;
+            state.selectedOrderId = null;
+            const ordPage = document.getElementById('admin-order-detail-page');
+            if (ordPage) {
+              ordPage.classList.add('hidden');
+              ordPage.innerHTML = '';
+            }
             wrap.classList.add('hidden');
+            document.body.classList.remove('admin-page-open');
           };
           document.getElementById('adm-menu-toggle').onclick = () => {
             state.adminDrawerOpen = true;
@@ -5570,7 +5621,7 @@
                           const pm = getPaymentMethodMeta(o.paymentMethod, isBn, cfg, o);
                           return `<tr>
                             <td class="font-mono"><strong>${escHtml(o.orderId)}</strong>${o.trackingCode ? `<div style="font-size:11px;color:var(--success);">TRK: ${escHtml(o.trackingCode)}</div>` : ''}</td>
-                            <td>${escHtml(o.customerName)}<br><small>${escHtml(o.customerPhone)} · ${escHtml(o.district)}</small></td>
+                            <td>${escHtml(o.customerName)}<br><small>${escHtml(o.customerPhone)} · ${escHtml(o.thana ? o.thana + ', ' : '')}${escHtml(o.district)}</small></td>
                             <td><span class="pill-status" style="background:${pm.bg};color:${pm.color};">${escHtml(pm.shortLabel)}</span>${o.trxId ? `<div class="font-mono" style="font-size:11px;margin-top:2px;">${escHtml(o.trxId)}</div>` : ''}</td>
                             <td class="font-mono"><strong>${formatBDT(o.totalAmount)}</strong></td>
                             <td><span class="pill-status" style="background:${st.bg};color:${st.color};">${escHtml(st.label)}</span></td>
@@ -5589,7 +5640,7 @@
             const filteredOrders = orders.filter((o) => {
               if (filterSt !== 'all' && o.status !== filterSt) return false;
               if (searchTerm) {
-                const hay = [o.orderId, o.customerName, o.customerPhone, o.district, o.trxId, o.trackingCode, o.paymentMethod]
+                const hay = [o.orderId, o.customerName, o.customerPhone, o.district, o.thana, o.trxId, o.trackingCode, o.paymentMethod]
                   .filter(Boolean)
                   .join(' ')
                   .toLowerCase();
@@ -5653,7 +5704,7 @@
                               <td>
                                 <strong>${escHtml(o.customerName)}</strong>
                                 <div class="font-mono" style="font-size:12px;">${escHtml(o.customerPhone)}</div>
-                                <small style="color:var(--muted);">${escHtml(o.district)}</small>
+                                <small style="color:var(--muted);">${escHtml(o.thana ? o.thana + ', ' : '')}${escHtml(o.district)}</small>
                               </td>
                               <td>
                                 <div style="display:flex;align-items:center;gap:8px;min-width:170px;">
@@ -6344,6 +6395,7 @@
             customerName: String(raw.customerName || ''),
             customerPhone: String(raw.customerPhone || raw.phone || ''),
             district: String(raw.district || ''),
+            thana: String(raw.thana || ''),
             address: String(raw.address || ''),
             note: String(raw.note || ''),
             paymentMethod: String(raw.paymentMethod || 'cod').toLowerCase(),
@@ -6502,7 +6554,7 @@
                 invoice: order.orderId,
                 recipient_name: order.customerName,
                 recipient_phone: order.customerPhone,
-                recipient_address: `${order.address}, ${order.district}`,
+                recipient_address: `${order.address}${order.thana ? ', ' + order.thana : ''}, ${order.district}`,
                 cod_amount: order.paymentMethod === 'cod' ? order.totalAmount : 0,
                 note: order.note || 'CR7 STAR SPORTS Order',
                 workerUrl,
@@ -6574,7 +6626,7 @@
                   ${order.customerEmail ? `<div style="font-size:11px;color:#4b5563;">✉️ ${escHtml(order.customerEmail)}</div>` : ''}
                   <div style="font-size:12px;margin-top:5px;line-height:1.45;">
                     ${escHtml(order.address)}<br/>
-                    <strong>${isBn ? 'জেলা:' : 'District:'}</strong> ${escHtml(order.district)}
+                    ${order.thana ? `<strong>${isBn ? 'থানা / উপজেলা:' : 'Thana / Upazila:'}</strong> ${escHtml(order.thana)} · ` : ''}<strong>${isBn ? 'জেলা:' : 'District:'}</strong> ${escHtml(order.district)}
                   </div>
                   ${order.note ? `<div style="font-size:11px;color:#4b5563;margin-top:5px;border-top:1px dashed #d1d5db;padding-top:4px;"><strong>Note:</strong> ${escHtml(order.note)}</div>` : ''}
                 </div>
@@ -6778,10 +6830,14 @@
                         </div>
                       </div>
                       ${ord.customerEmail ? `<div><span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'ইমেইল' : 'Email'}</span><span>${escHtml(ord.customerEmail)}</span></div>` : ''}
-                      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;">
                         <div>
                           <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'জেলা' : 'District'}</span>
                           <strong>${escHtml(ord.district)}</strong>
+                        </div>
+                        <div>
+                          <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'থানা / উপজেলা' : 'Thana / Upazila'}</span>
+                          <strong>${escHtml(ord.thana || (isBn ? 'উল্লেখ নেই' : 'N/A'))}</strong>
                         </div>
                         <div>
                           <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'অর্ডার আইডি' : 'Order ID'}</span>
@@ -6791,7 +6847,7 @@
                       <div>
                         <span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'সম্পূর্ণ ঠিকানা' : 'Full Address'}</span>
                         <div style="background:var(--bg);border:1px solid var(--border);border-radius:9px;padding:10px 12px;margin-top:3px;line-height:1.5;font-weight:600;">
-                          ${escHtml(ord.address)}, ${escHtml(ord.district)}
+                          ${escHtml(ord.address)}${ord.thana ? `, ${escHtml(ord.thana)}` : ''}, ${escHtml(ord.district)}
                         </div>
                       </div>
                       ${ord.note ? `<div><span style="font-size:11px;color:var(--muted);display:block;">${isBn ? 'কাস্টমারের নোট' : 'Order Note'}</span><div style="background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:9px 12px;margin-top:3px;color:#92400e;">${escHtml(ord.note)}</div></div>` : ''}
