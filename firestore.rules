@@ -367,7 +367,7 @@ service cloud.firestore {
     }
 
     match /admins/{uid} {
-      allow get: if isSignedIn() && (isOwner(uid) || isAdmin());
+      allow get: if isVerified() && (isOwner(uid) || isAdmin());
       allow list: if isAdmin();
       allow create: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == request.time;
       allow update: if isAdmin() && isValidId(uid) && isValidAdminUser(incoming()) && incoming().createdAt == existing().createdAt;
@@ -439,7 +439,7 @@ service cloud.firestore {
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
-          (isSignedIn() && incoming().isGuest == false && incoming().userId == request.auth.uid) ||
+          (isVerified() && incoming().isGuest == false && incoming().userId == request.auth.uid) ||
           (incoming().isGuest == true && incoming().userId == 'guest')
         ) &&
         existsAfter(/databases/$(database)/documents/order_tracking/$(orderId));
@@ -493,6 +493,7 @@ service cloud.firestore {
       allow list: if isAdmin();
       allow create: if isValidId(userId) && isVerified() && (isOwner(userId) || isAdmin()) &&
         isValidUserProfile(incoming(), userId) &&
+        (!('orderCount' in incoming()) || incoming().orderCount == 0 || isAdmin()) &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time;
       allow update: if isValidId(userId) && isVerified() &&
@@ -520,6 +521,7 @@ service cloud.firestore {
       allow list: if isAdmin() || resource.data.approved == true || (isSignedIn() && resource.data.userId == request.auth.uid);
       allow create: if isValidId(reviewId) &&
         isValidReview(incoming()) &&
+        incoming().id == reviewId &&
         incoming().createdAt == request.time &&
         incoming().updatedAt == request.time &&
         (
@@ -542,7 +544,7 @@ service cloud.firestore {
 
     match /newsletter/{subscriberId} {
       allow get, list: if isAdmin();
-      allow create: if isValidId(subscriberId) && isValidNewsletterSubscriber(incoming()) && incoming().createdAt == request.time;
+      allow create: if isValidId(subscriberId) && isValidNewsletterSubscriber(incoming()) && incoming().id == subscriberId && incoming().createdAt == request.time;
       allow update, delete: if isAdmin() && isValidId(subscriberId);
     }
 

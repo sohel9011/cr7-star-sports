@@ -429,8 +429,55 @@ async function callSteadfastOrWorker(
   };
 }
 
+function createRateLimiter(options: { windowMs: number; max: number; message: string }) {
+  const hits = new Map<string, { count: number; resetAt: number }>();
+  return (req: Request, res: Response, next: NextFunction): void => {
+    const now = Date.now();
+    if (hits.size > 5000) {
+      for (const [k, v] of hits.entries()) {
+        if (v.resetAt <= now) hits.delete(k);
+      }
+    }
+    const key = `${req.ip || req.socket.remoteAddress || 'unknown'}:${req.path}`;
+    const entry = hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      hits.set(key, { count: 1, resetAt: now + options.windowMs });
+      next();
+      return;
+    }
+    entry.count += 1;
+    if (entry.count > options.max) {
+      res.status(429).json({ error: options.message });
+      return;
+    }
+    next();
+  };
+}
+
+const adminAuthLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: 'Too many login attempts. Please wait 15 minutes and try again.',
+});
+const publicWriteLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 25,
+  message: 'Too many requests from this network. Please try again shortly.',
+});
+const publicTrackLimiter = createRateLimiter({
+  windowMs: 10 * 60 * 1000,
+  max: 45,
+  message: 'Too many tracking requests. Please wait a few minutes.',
+});
+
 async function startServer() {
   const app = express();
+  app.set('trust proxy', 1);
+  app.use((_req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    next();
+  });
   app.use(express.json({ limit: '5mb' }));
 
   // Health & Steadfast capability status (never exposes secrets)
@@ -472,7 +519,7 @@ async function startServer() {
   });
 
   // First-run atomic passcode claim (only when env ADMIN_PASSCODE is empty and no hash stored yet)
-  app.post('/api/admin/claim-passcode', (req, res) => {
+  app.post('/api/admin/claim-passcode', adminAuthLimiter, (req, res) => {
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
     if (envPasscode) {
       res.status(403).json({ error: 'Admin passcode is managed via server environment secrets.' });
@@ -494,7 +541,7 @@ async function startServer() {
   });
 
   // Passcode login
-  app.post('/api/admin/login-passcode', (req, res) => {
+  app.post('/api/admin/login-passcode', adminAuthLimiter, (req, res) => {
     const passcode = typeof req.body?.passcode === 'string' ? req.body.passcode.trim() : '';
     if (!passcode) {
       res.status(400).json({ error: 'Passcode is required.' });
@@ -673,13 +720,14 @@ async function startServer() {
   });
 
   // Steadfast Courier - Live Status Check (Admin or Public Order Track)
-  app.get('/api/steadfast/status/:trackingCode', async (req, res) => {
+  app.get('/api/steadfast/status/:trackingCode', publicTrackLimiter, async (req, res) => {
     const trackingCode = String(req.params.trackingCode || '').replace(/[^a-zA-Z0-9_\-]/g, '');
-    if (!trackingCode) {
+    if (!trackingCode || trackingCode.length < 4) {
       res.status(400).json({ error: 'Invalid tracking code.' });
       return;
     }
-    const workerUrl = typeof req.query.workerUrl === 'string' ? req.query.workerUrl : undefined;
+    const savedWorkerUrl = (ramCatalogCache?.config as { shipping?: { workerUrl?: string } } | null)?.shipping?.workerUrl;
+    const workerUrl = typeof savedWorkerUrl === 'string' ? savedWorkerUrl.trim() : undefined;
     try {
       const result = await callSteadfastOrWorker(`/status_by_trackingcode/${trackingCode}`, 'GET', undefined, workerUrl);
       res.status(result.status).json(result.data);
@@ -690,12 +738,11 @@ async function startServer() {
   });
 
   // Auto-dispatch endpoint triggered on checkout when autoDispatch is enabled
-  app.post('/api/orders/auto-dispatch', async (req, res) => {
+  app.post('/api/orders/auto-dispatch', publicWriteLimiter, async (req, res) => {
     try {
-      const { invoice, recipient_name, recipient_phone, recipient_address, cod_amount, note, workerUrl } = req.body || {};
-      const configAuto = Boolean(
-        (ramCatalogCache?.config as { shipping?: { autoDispatch?: boolean } } | null)?.shipping?.autoDispatch
-      );
+      const { invoice, recipient_name, recipient_phone, recipient_address, cod_amount, note } = req.body || {};
+      const shipCfg = (ramCatalogCache?.config as { shipping?: { autoDispatch?: boolean; workerUrl?: string } } | null)?.shipping;
+      const configAuto = Boolean(shipCfg?.autoDispatch);
       if (!configAuto) {
         res.json({ skipped: true, reason: 'Auto-dispatch is disabled in store settings.' });
         return;
@@ -704,6 +751,7 @@ async function startServer() {
         res.status(400).json({ error: 'Invalid order payload for auto-dispatch.' });
         return;
       }
+      const savedWorkerUrl = typeof shipCfg?.workerUrl === 'string' ? shipCfg.workerUrl.trim() : undefined;
       const result = await callSteadfastOrWorker(
         '/create_order',
         'POST',
@@ -715,7 +763,7 @@ async function startServer() {
           cod_amount: Math.max(0, Number(cod_amount) || 0),
           note: note ? String(note).slice(0, 250) : 'CR7 STAR SPORTS Auto-Dispatch',
         },
-        typeof workerUrl === 'string' ? workerUrl : undefined
+        savedWorkerUrl
       );
       res.status(result.status).json(result.data);
     } catch (err) {
@@ -758,11 +806,19 @@ async function startServer() {
   });
 
   // Triggered on checkout (or Admin test) to auto-post purchase to Facebook Page via Meta Graph API or Webhook
-  app.post('/api/integrations/facebook-post', async (req, res) => {
+  app.post('/api/integrations/facebook-post', publicWriteLimiter, async (req, res) => {
     try {
       const fbCfg = readFacebookConfig();
       const body = req.body || {};
       const isTest = Boolean(body.test);
+      const authHeader = req.headers.authorization || '';
+      const adminSession = authHeader.startsWith('Bearer ') ? verifyAdminToken(authHeader.slice(7).trim()) : null;
+
+      if (isTest && !adminSession) {
+        res.status(401).json({ error: 'Admin authorization is required for test posts.' });
+        return;
+      }
+
       const enabled =
         isTest ||
         fbCfg.autoPostOnPurchase ||
@@ -773,12 +829,22 @@ async function startServer() {
         return;
       }
 
+      const orderId = String(body.orderId || 'CR7-ORDER').slice(0, 40);
+      if (!isTest) {
+        const recentOrders = readStoredOrders();
+        const matched = recentOrders.find((o) => o.orderId === orderId);
+        const createdMs = matched ? Date.parse(matched.createdAt || '') : 0;
+        if (!matched || !Number.isFinite(createdMs) || Date.now() - createdMs > 15 * 60 * 1000) {
+          res.status(400).json({ ok: false, skipped: true, reason: 'Order verification required before auto-post.' });
+          return;
+        }
+      }
+
       const productName = String(body.productName || 'CR7 STAR SPORTS Product').slice(0, 180);
       const total = String(body.total || '৳990').slice(0, 40);
       const district = String(body.district || 'Dhaka').slice(0, 60);
-      const orderId = String(body.orderId || 'CR7-ORDER').slice(0, 40);
-      const storeUrl = String(body.storeUrl || process.env.APP_URL || 'https://sohel9011.github.io/cr7-star-sports/').slice(0, 300);
-      const template = String(body.template || fbCfg.postTemplate);
+      const storeUrl = String(process.env.APP_URL || (adminSession && typeof body.storeUrl === 'string' ? body.storeUrl : '') || 'https://sohel9011.github.io/cr7-star-sports/').slice(0, 300);
+      const template = String(adminSession && typeof body.template === 'string' && body.template.trim() ? body.template : fbCfg.postTemplate);
       const message = template
         .replace(/\{product\}/g, productName)
         .replace(/\{total\}/g, total)
@@ -805,9 +871,11 @@ async function startServer() {
         return;
       }
 
-      // Priority 2: Webhook / Cloudflare Worker / Make.com bridge
-      const webhookUrl = String(body.webhookUrl || fbCfg.webhookUrl || '').trim();
-      if (webhookUrl && /^https:\/\//i.test(webhookUrl)) {
+      // Priority 2: Webhook / Cloudflare Worker / Make.com bridge (SSRF-safe HTTPS only)
+      const webhookUrl = String(
+        (adminSession && typeof body.webhookUrl === 'string' && body.webhookUrl.trim()) || fbCfg.webhookUrl || ''
+      ).trim();
+      if (webhookUrl && isSafeExternalHttpsUrl(webhookUrl)) {
         const whRes = await fetch(webhookUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -829,7 +897,7 @@ async function startServer() {
       res.json({
         ok: false,
         skipped: true,
-        reason: 'Missing Facebook Page ID / Access Token or Webhook URL.',
+        reason: 'Missing Facebook Page ID / Access Token or valid Webhook URL.',
       });
     } catch (err) {
       console.error('Facebook auto-post error:', err);
@@ -846,7 +914,7 @@ async function startServer() {
     res.json({ questions: sorted.map(toPublicQuestion) });
   });
 
-  app.post('/api/questions', (req, res) => {
+  app.post('/api/questions', publicWriteLimiter, (req, res) => {
     const body = req.body || {};
     const authorName = typeof body.authorName === 'string' ? body.authorName.trim().slice(0, 100) : '';
     const questionText = typeof body.question === 'string' ? body.question.trim().slice(0, 1000) : '';
@@ -861,6 +929,12 @@ async function startServer() {
 
     if (authorName.length < 1 || questionText.length < 2) {
       res.status(400).json({ error: 'Name and question are required.' });
+      return;
+    }
+
+    const currentList = readCustomerQuestions();
+    if (currentList.some((x) => x.id === id)) {
+      res.status(409).json({ error: 'Question ID already exists.' });
       return;
     }
 
@@ -879,8 +953,7 @@ async function startServer() {
       updatedAt: now,
     };
 
-    const existingList = readCustomerQuestions().filter((x) => x.id !== record.id);
-    existingList.unshift(record);
+    const existingList = [record, ...currentList];
     writeCustomerQuestions(existingList.slice(0, 500));
     res.json({ ok: true, question: toPublicQuestion(record) });
   });
@@ -918,7 +991,7 @@ async function startServer() {
   });
 
   // Orders Persistence & Admin Order Management
-  app.post('/api/orders', (req, res) => {
+  app.post('/api/orders', publicWriteLimiter, (req, res) => {
     const body = req.body || {};
     const customerName = typeof body.customerName === 'string' ? body.customerName.trim().slice(0, 120) : '';
     const customerPhone = typeof body.customerPhone === 'string' ? body.customerPhone.trim().slice(0, 32) : '';
@@ -934,6 +1007,12 @@ async function startServer() {
 
     const rawId = typeof body.orderId === 'string' ? body.orderId.trim() : `CR7-${Date.now().toString().slice(-6)}`;
     const safeOrderId = (rawId.replace(/[^a-zA-Z0-9_\-]/g, '') || `CR7-${Date.now()}`).slice(0, 64);
+    const currentOrders = readStoredOrders();
+    if (currentOrders.some((o) => o.orderId === safeOrderId || o.id === safeOrderId)) {
+      res.status(409).json({ error: 'Order ID already exists.' });
+      return;
+    }
+
     const paymentMethodRaw = typeof body.paymentMethod === 'string' ? body.paymentMethod.trim().toLowerCase() : 'cod';
     const paymentMethod = ALLOWED_PAYMENT_METHODS.has(paymentMethodRaw) ? paymentMethodRaw : 'cod';
     const rawUserId = typeof body.userId === 'string' ? body.userId.trim() : 'guest';
@@ -983,16 +1062,15 @@ async function startServer() {
       updatedAt: now,
     };
 
-    const existing = readStoredOrders().filter((o) => o.orderId !== record.orderId && o.id !== record.id);
-    existing.unshift(record);
+    const existing = [record, ...currentOrders];
     writeStoredOrders(existing.slice(0, 1000));
     res.json({ ok: true, order: toPublicOrderTracking(record) });
   });
 
-  app.get('/api/orders/track/:code', (req, res) => {
+  app.get('/api/orders/track/:code', publicTrackLimiter, (req, res) => {
     const code = String(req.params.code || '').trim();
-    if (!code) {
-      res.status(400).json({ error: 'Order ID or tracking code is required.' });
+    if (!code || code.length < 4 || code.length > 64) {
+      res.status(400).json({ error: 'Valid Order ID or tracking code (at least 4 characters) is required.' });
       return;
     }
     const all = readStoredOrders();

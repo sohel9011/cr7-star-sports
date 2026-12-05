@@ -14,7 +14,9 @@
       content="বাংলাদেশের আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার ব্র্যান্ড CR7 STAR SPORTS-এর অফিশিয়াল অনলাইন স্টোর।"
     />
     <meta property="og:type" content="website" />
+    <meta property="og:image" content="./assets/cr7-logo.png" />
     <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="./assets/cr7-logo.png" />
     <link rel="icon" id="site-favicon" type="image/png" href="./assets/cr7-logo.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -3238,7 +3240,7 @@
           );
 
           const uProd = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'products'), fsMod.limit(150)),
+            fsMod.query(fsMod.collection(db, 'products'), fsMod.limit(60)),
             (snap) => {
               if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
                 return;
@@ -3271,7 +3273,7 @@
           );
 
           const uCat = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'categories'), fsMod.orderBy('order', 'asc'), fsMod.limit(50)),
+            fsMod.query(fsMod.collection(db, 'categories'), fsMod.orderBy('order', 'asc'), fsMod.limit(30)),
             (snap) => {
               if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
                 return;
@@ -3288,7 +3290,7 @@
           );
 
           const uBan = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'banners'), fsMod.orderBy('order', 'asc'), fsMod.limit(20)),
+            fsMod.query(fsMod.collection(db, 'banners'), fsMod.orderBy('order', 'asc'), fsMod.limit(10)),
             (snap) => {
               if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
                 return;
@@ -3305,7 +3307,7 @@
           );
 
           const uRev = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'reviews'), fsMod.where('approved', '==', true), fsMod.limit(50)),
+            fsMod.query(fsMod.collection(db, 'reviews'), fsMod.where('approved', '==', true), fsMod.limit(30)),
             (snap) => {
               if (!snap.empty || state.cloudCatalogInitialized) {
                 state.snapshot.reviews = snap.docs.map((d) => {
@@ -3325,7 +3327,7 @@
           );
 
           const uSoc = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'social_posts'), fsMod.limit(24)),
+            fsMod.query(fsMod.collection(db, 'social_posts'), fsMod.limit(12)),
             (snap) => {
               if (state.serverCatalogVersion && state.snapshot.version === state.serverCatalogVersion && !state.cloudCatalogInitialized) {
                 return;
@@ -3342,7 +3344,7 @@
           );
 
           const uQa = fsMod.onSnapshot(
-            fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(100)),
+            fsMod.query(fsMod.collection(db, 'product_questions'), fsMod.limit(40)),
             (snap) => {
               const fbQs = snap.docs.map((d) => Object.assign({ id: d.id }, d.data()));
               state.adminQuestions = mergeQuestionsLists(fbQs, state.adminQuestions);
@@ -5482,7 +5484,6 @@
                     recipient_address: `${address}${thana ? ', ' + thana : ''}, ${district}`,
                     cod_amount: paymentMethod === 'cod' ? grandTotal : 0,
                     note: note || 'CR7 STAR SPORTS Order',
-                    workerUrl: cfg.shipping?.workerUrl || '',
                   }),
                 });
                 const dData = await res.json().catch(() => null);
@@ -5698,7 +5699,7 @@
             const workerUrl = (state.snapshot.config?.shipping?.workerUrl || '').trim();
             if (trackCode && !trackCode.startsWith('CR7-')) {
               try {
-                const r = await fetch(`/api/steadfast/status/${encodeURIComponent(trackCode)}?workerUrl=${encodeURIComponent(workerUrl)}`);
+                const r = await fetch(`/api/steadfast/status/${encodeURIComponent(trackCode)}`);
                 if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
                   const data = await r.json();
                   if (data?.delivery_status) liveCourier = data.delivery_status;
@@ -8775,9 +8776,11 @@
             document.getElementById('fb-test-post-btn').onclick = async () => {
               const testRes = await (async () => {
                 try {
+                  const headers = { 'Content-Type': 'application/json' };
+                  if (state.adminToken) headers['Authorization'] = `Bearer ${state.adminToken}`;
                   const r = await fetch('/api/integrations/facebook-post', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers,
                     body: JSON.stringify({
                       test: true,
                       orderId: 'CR7-TEST-101',
