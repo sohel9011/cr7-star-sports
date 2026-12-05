@@ -1,0 +1,526 @@
+{
+  "version": 1,
+  "updatedAt": "2026-12-05T00:00:00.000Z",
+  "config": {
+    "brandName": "CR7 STAR SPORTS",
+    "logoUrl": "https://imgur.com/bpE9uJe.png",
+    "faviconUrl": "https://imgur.com/bpE9uJe.png",
+    "primaryColor": "#111827",
+    "accentColor": "#C81E1E",
+    "announcementEn": "Free delivery across Bangladesh on orders above ৳2,500 · Steadfast Express 48h Dispatch",
+    "announcementBn": "২,৫০০ টাকার বেশি অর্ডারে সারা বাংলাদেশে ফ্রি ডেলিভারি · ৪৮ ঘণ্টায় Steadfast এক্সপ্রেস ডেলিভারি",
+    "announcementActive": true,
+    "defaultLanguage": "bn",
+    "minOrderAmount": 300,
+    "catalogVersion": 1,
+    "sections": {
+      "heroBanner": true,
+      "categories": true,
+      "mensFashion": true,
+      "womensFashion": true,
+      "newArrivals": true,
+      "bestSellers": true,
+      "specialCollection": true,
+      "featured": true,
+      "trending": true,
+      "discountDeals": true,
+      "youMayLike": true,
+      "reviews": true,
+      "socialPosts": true,
+      "newsletter": true
+    },
+    "shipping": {
+      "dhakaInsideCharge": 70,
+      "dhakaOutsideCharge": 130,
+      "freeDeliveryThreshold": 2500,
+      "customDistrictCharges": {
+        "Dhaka": 70,
+        "Savar": 80,
+        "Gazipur": 90,
+        "Narayanganj": 90
+      },
+      "workerUrl": "",
+      "autoDispatch": false,
+      "courierName": "Steadfast Courier"
+    },
+    "payments": {
+      "cod": {
+        "enabled": true,
+        "instructionEn": "Pay in cash when your parcel arrives at your doorstep.",
+        "instructionBn": "পণ্য হাতে পেয়ে ডেলিভারি ম্যানের কাছে ক্যাশ পেমেন্ট করুন।"
+      },
+      "bkash": {
+        "enabled": true,
+        "accountNumber": "01700-000000",
+        "accountType": "Personal (Send Money)",
+        "instructionEn": "Send Money to our bKash Personal number and enter the TrxID below.",
+        "instructionBn": "আমাদের বিকাশ পার্সোনাল নম্বরে Send Money করে নিচে TrxID দিন।"
+      },
+      "nagad": {
+        "enabled": true,
+        "accountNumber": "01800-000000",
+        "accountType": "Personal (Send Money)",
+        "instructionEn": "Send Money to our Nagad number and enter the Transaction ID below.",
+        "instructionBn": "আমাদের নগদ নম্বরে Send Money করে নিচে Transaction ID দিন।"
+      },
+      "rocket": {
+        "enabled": true,
+        "accountNumber": "01900-000000",
+        "accountType": "Personal",
+        "instructionEn": "Send Money to our Rocket number and provide the TrxID.",
+        "instructionBn": "আমাদের রকেট নম্বরে Send Money করে TrxID প্রদান করুন।"
+      },
+      "bank": {
+        "enabled": true,
+        "accountNumber": "City Bank · A/C 1402998811001",
+        "accountType": "Current Account",
+        "instructionEn": "Transfer to City Bank Gulshan Branch and input your transfer reference.",
+        "instructionBn": "সিটি ব্যাংক গুলশান শাখায় ট্রান্সফার করে রেফারেন্স নম্বর দিন।"
+      }
+    },
+    "social": {
+      "whatsapp": "8801700000000",
+      "facebook": "https://facebook.com",
+      "tiktok": "https://tiktok.com",
+      "instagram": "https://instagram.com",
+      "youtube": "https://youtube.com",
+      "phone": "+880 1700-000000",
+      "email": "support@cr7starsports.com",
+      "addressEn": "House 24, Road 11, Banani, Dhaka 1213, Bangladesh",
+      "addressBn": "বাড়ি ২৪, রোড ১১, বনানী, ঢাকা ১২১৩, বাংলাদেশ"
+    },
+    "updatedAt": "2026-12-05T00:00:00.000Z"
+  },
+  "categories": [
+    {
+      "id": "cat_mens",
+      "nameEn": "Men's Fashion",
+      "nameBn": "মেনস ফ্যাশন",
+      "slug": "mens-fashion",
+      "image": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+      "order": 1,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cat_womens",
+      "nameEn": "Women's Fashion",
+      "nameBn": "উইমেনস ফ্যাশন",
+      "slug": "womens-fashion",
+      "image": "/src/assets/images/hero_womens_athleisure_1796458590457.jpg",
+      "order": 2,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cat_jerseys",
+      "nameEn": "Pro Jerseys",
+      "nameBn": "প্রো জার্সি",
+      "slug": "pro-jerseys",
+      "image": "/src/assets/images/product_jersey_pro_1796458590147.jpg",
+      "order": 3,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cat_hoodies",
+      "nameEn": "Heavy Hoodies",
+      "nameBn": "হেভি হুডি",
+      "slug": "heavy-hoodies",
+      "image": "/src/assets/images/product_hoodie_essential_1796458590891.jpg",
+      "order": 4,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cat_tracksuits",
+      "nameEn": "Tracksuits",
+      "nameBn": "ট্র্যাকস্যুট",
+      "slug": "tracksuits",
+      "image": "/src/assets/images/product_tracksuit_elite_1796458590337.jpg",
+      "order": 5,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "cat_footwear",
+      "nameEn": "Footwear",
+      "nameBn": "স্পোর্টস শু",
+      "slug": "footwear",
+      "image": "/src/assets/images/product_sneakers_runner_1796458590570.jpg",
+      "order": 6,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    }
+  ],
+  "banners": [
+    {
+      "id": "ban_1",
+      "titleEn": "Engineered For Bangladesh Streets & Pitch",
+      "titleBn": "আধুনিক ফ্যাশন ও পারফরম্যান্সের নতুন স্ট্যান্ডার্ড",
+      "subtitleEn": "Breathable technical weaves, heavyweight 420GSM cottons, and tailored athletic silhouettes.",
+      "subtitleBn": "প্রিমিয়াম ৪২০ জিএসএম কটন ও টেকনিক্যাল ফ্যাব্রিক—প্রতিদিনের স্টাইল ও স্পোর্টসের জন্য।",
+      "ctaEn": "Shop Collection",
+      "ctaBn": "কালেকশন দেখুন",
+      "targetCategory": "all",
+      "image": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+      "order": 1,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "ban_2",
+      "titleEn": "Women's Studio Athleisure Capsule",
+      "titleBn": "উইমেনস স্টুডিও অ্যাথলেজার কালেকশন",
+      "subtitleEn": "Sculpted comfort meets minimalist Dhaka street tailoring.",
+      "subtitleBn": "আরামদায়ক ফিট ও মিনিমালিস্ট ডিজাইনের অনন্য সমন্বয়।",
+      "ctaEn": "Explore Women's",
+      "ctaBn": "উইমেনস দেখুন",
+      "targetCategory": "cat_womens",
+      "image": "/src/assets/images/hero_womens_athleisure_1796458590457.jpg",
+      "order": 2,
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    }
+  ],
+  "products": [
+    {
+      "id": "prod_cr7_jersey_01",
+      "slug": "cr7-aero-mesh-pro-jersey",
+      "nameEn": "CR7 Aero-Mesh Pro Match Jersey",
+      "nameBn": "CR7 অ্যারো-মেশ প্রো ম্যাচ জার্সি",
+      "descEn": "Ultra-light moisture-wicking micro-perforated jersey engineered for humid weather.",
+      "descBn": "গরম ও আর্দ্র আবহাওয়ার উপযোগী আল্ট্রা-লাইট ব্রিদেবল মেশ ফ্যাব্রিকের প্রিমিয়াম জার্সি।",
+      "categoryId": "cat_jerseys",
+      "categoryNameEn": "Pro Jerseys",
+      "categoryNameBn": "প্রো জার্সি",
+      "sku": "CR7-JSY-101",
+      "regularPrice": 1450,
+      "salePrice": 990,
+      "wholesalePrice": 780,
+      "minWholesaleQty": 6,
+      "discountPercent": 32,
+      "stock": 48,
+      "lowStockThreshold": 8,
+      "sizes": ["M", "L", "XL", "XXL"],
+      "colors": ["Crimson Charcoal", "Obsidian Black", "Alabaster Bone"],
+      "images": [
+        {
+          "url": "/src/assets/images/product_jersey_pro_1796458590147.jpg",
+          "colorName": "Crimson Charcoal",
+          "colorNameBn": "ক্রিমসন চারকোল",
+          "colorHex": "#7F1D1D"
+        },
+        {
+          "url": "/src/assets/images/product_tracksuit_elite_1796458590337.jpg",
+          "colorName": "Obsidian Black",
+          "colorNameBn": "অবসিডিয়ান ব্ল্যাক",
+          "colorHex": "#111827"
+        },
+        {
+          "url": "/src/assets/images/product_hoodie_essential_1796458590891.jpg",
+          "colorName": "Alabaster Bone",
+          "colorNameBn": "অ্যালাবাস্টার বোন",
+          "colorHex": "#E5E7EB"
+        }
+      ],
+      "youtubeUrl": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+      "sections": ["mens", "new_arrivals", "best_sellers", "featured", "trending", "deals", "you_may_like"],
+      "active": true,
+      "rating": 4.9,
+      "reviewCount": 42,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "prod_cr7_hoodie_02",
+      "slug": "cr7-heavyweight-bone-hoodie",
+      "nameEn": "CR7 420GSM Heavyweight Street Hoodie",
+      "nameBn": "CR7 ৪২০ জিএসএম হেভিওয়েট স্ট্রিট হুডি",
+      "descEn": "Drop-shoulder oversized silhouette crafted from 100% combed compact cotton fleece.",
+      "descBn": "১০০% কম্বেড কটন ফ্লিস দিয়ে তৈরি প্রিমিয়াম ড্রপ-শোল্ডার ওভারসাইজড হুডি।",
+      "categoryId": "cat_hoodies",
+      "categoryNameEn": "Heavy Hoodies",
+      "categoryNameBn": "হেভি হুডি",
+      "sku": "CR7-HD-204",
+      "regularPrice": 2400,
+      "salePrice": 1790,
+      "wholesalePrice": 1420,
+      "minWholesaleQty": 5,
+      "discountPercent": 25,
+      "stock": 34,
+      "lowStockThreshold": 6,
+      "sizes": ["M", "L", "XL"],
+      "colors": ["Bone Ivory", "Matte Black"],
+      "images": [
+        {
+          "url": "/src/assets/images/product_hoodie_essential_1796458590891.jpg",
+          "colorName": "Bone Ivory",
+          "colorNameBn": "বোন আইভরি",
+          "colorHex": "#F3F4F6"
+        },
+        {
+          "url": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+          "colorName": "Matte Black",
+          "colorNameBn": "ম্যাট ব্ল্যাক",
+          "colorHex": "#18181B"
+        }
+      ],
+      "youtubeUrl": "https://www.youtube.com/watch?v=aqz-KE-bpKQ",
+      "sections": ["mens", "womens", "new_arrivals", "special", "featured", "deals"],
+      "active": true,
+      "rating": 4.8,
+      "reviewCount": 29,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "prod_cr7_tracksuit_03",
+      "slug": "cr7-elite-piping-tracksuit",
+      "nameEn": "CR7 Elite Reflective Piping Tracksuit",
+      "nameBn": "CR7 এলিট রিফ্লেক্টিভ পাইপিং ট্র্যাকস্যুট",
+      "descEn": "Full zip jacket and tapered track pants with 4-way stretch interlock fabric.",
+      "descBn": "৪-ওয়ে স্ট্রেচ ইন্টারলক ফ্যাব্রিকের ফুল-জিপ জ্যাকেট ও ট্যাপার্ড ট্র্যাক প্যান্ট সেট।",
+      "categoryId": "cat_tracksuits",
+      "categoryNameEn": "Tracksuits",
+      "categoryNameBn": "ট্র্যাকস্যুট",
+      "sku": "CR7-TS-309",
+      "regularPrice": 3200,
+      "salePrice": 2450,
+      "wholesalePrice": 1980,
+      "minWholesaleQty": 4,
+      "discountPercent": 23,
+      "stock": 22,
+      "lowStockThreshold": 5,
+      "sizes": ["M", "L", "XL", "XXL"],
+      "colors": ["Stealth Black", "Charcoal Crimson"],
+      "images": [
+        {
+          "url": "/src/assets/images/product_tracksuit_elite_1796458590337.jpg",
+          "colorName": "Stealth Black",
+          "colorNameBn": "স্টেলথ ব্ল্যাক",
+          "colorHex": "#0F172A"
+        },
+        {
+          "url": "/src/assets/images/product_jersey_pro_1796458590147.jpg",
+          "colorName": "Charcoal Crimson",
+          "colorNameBn": "চারকোল ক্রিমসন",
+          "colorHex": "#991B1B"
+        }
+      ],
+      "youtubeUrl": "",
+      "sections": ["mens", "best_sellers", "special", "trending", "you_may_like"],
+      "active": true,
+      "rating": 4.9,
+      "reviewCount": 19,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "prod_cr7_womens_04",
+      "slug": "cr7-womens-studio-zip-set",
+      "nameEn": "CR7 Women's Ribbed Studio Zip & Track Set",
+      "nameBn": "CR7 উইমেনস রিবড স্টুডিও জিপ ও ট্র্যাক সেট",
+      "descEn": "Tailored ribbed mock-neck zip top paired with fluid wide-leg track trousers.",
+      "descBn": "মডার্ন রিবড জিপ জ্যাকেট ও ওয়াইড-লেগ ট্রাউজার সেট। অত্যন্ত আরামদায়ক ও মার্জিত ফিট।",
+      "categoryId": "cat_womens",
+      "categoryNameEn": "Women's Fashion",
+      "categoryNameBn": "উইমেনস ফ্যাশন",
+      "sku": "CR7-WM-402",
+      "regularPrice": 2850,
+      "salePrice": 2190,
+      "wholesalePrice": 1750,
+      "minWholesaleQty": 4,
+      "discountPercent": 23,
+      "stock": 26,
+      "lowStockThreshold": 5,
+      "sizes": ["S", "M", "L", "XL"],
+      "colors": ["Slate & Ivory", "Ivory Bone"],
+      "images": [
+        {
+          "url": "/src/assets/images/hero_womens_athleisure_1796458590457.jpg",
+          "colorName": "Slate & Ivory",
+          "colorNameBn": "স্লেট ও আইভরি",
+          "colorHex": "#374151"
+        },
+        {
+          "url": "/src/assets/images/product_hoodie_essential_1796458590891.jpg",
+          "colorName": "Ivory Bone",
+          "colorNameBn": "আইভরি বোন",
+          "colorHex": "#F3F4F6"
+        }
+      ],
+      "youtubeUrl": "",
+      "sections": ["womens", "new_arrivals", "featured", "best_sellers", "you_may_like"],
+      "active": true,
+      "rating": 5.0,
+      "reviewCount": 16,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "prod_cr7_sneakers_05",
+      "slug": "cr7-knit-velocity-runner",
+      "nameEn": "CR7 Knit Velocity Cloud Runner",
+      "nameBn": "CR7 নিট ভেলোসিটি ক্লাউড রানার",
+      "descEn": "Engineered breathable fly-knit upper mounted on dual-density EVA shock-absorbing outsole.",
+      "descBn": "ব্রিদেবল ফ্লাই-নিট আপার ও আল্ট্রা-লাইট ইভা সোল দিয়ে তৈরি রানিং ও ওয়াকিং স্নিকার্স।",
+      "categoryId": "cat_footwear",
+      "categoryNameEn": "Footwear",
+      "categoryNameBn": "স্পোর্টস শু",
+      "sku": "CR7-SH-512",
+      "regularPrice": 3600,
+      "salePrice": 2790,
+      "wholesalePrice": 2250,
+      "minWholesaleQty": 5,
+      "discountPercent": 23,
+      "stock": 18,
+      "lowStockThreshold": 4,
+      "sizes": ["40", "41", "42", "43", "44"],
+      "colors": ["Cloud Cream", "Obsidian Slate"],
+      "images": [
+        {
+          "url": "/src/assets/images/product_sneakers_runner_1796458590570.jpg",
+          "colorName": "Cloud Cream",
+          "colorNameBn": "ক্লাউড ক্রিম",
+          "colorHex": "#E5E7EB"
+        },
+        {
+          "url": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+          "colorName": "Obsidian Slate",
+          "colorNameBn": "অবসিডিয়ান স্লেট",
+          "colorHex": "#1F2937"
+        }
+      ],
+      "youtubeUrl": "",
+      "sections": ["mens", "womens", "best_sellers", "trending", "deals", "special"],
+      "active": true,
+      "rating": 4.8,
+      "reviewCount": 24,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "prod_cr7_windbreaker_06",
+      "slug": "cr7-obsidian-tech-windbreaker",
+      "nameEn": "CR7 Obsidian Tech Shell Windbreaker",
+      "nameBn": "CR7 অবসিডিয়ান টেক উইন্ডব্রেকার",
+      "descEn": "Water-repellent ripstop shell with matte storm zip and articulated sleeves.",
+      "descBn": "পানি-প্রতিরোধী রিপস্টপ ফ্যাব্রিকের আধুনিক উইন্ডব্রেকার। হালকা বৃষ্টি ও বাতাসে নিখুঁত সুরক্ষা।",
+      "categoryId": "cat_mens",
+      "categoryNameEn": "Men's Fashion",
+      "categoryNameBn": "মেনস ফ্যাশন",
+      "sku": "CR7-WB-601",
+      "regularPrice": 2950,
+      "salePrice": 2290,
+      "wholesalePrice": 1850,
+      "minWholesaleQty": 5,
+      "discountPercent": 22,
+      "stock": 15,
+      "lowStockThreshold": 5,
+      "sizes": ["M", "L", "XL", "XXL"],
+      "colors": ["Obsidian Black", "Crimson Accent"],
+      "images": [
+        {
+          "url": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+          "colorName": "Obsidian Black",
+          "colorNameBn": "অবসিডিয়ান ব্ল্যাক",
+          "colorHex": "#111827"
+        },
+        {
+          "url": "/src/assets/images/product_jersey_pro_1796458590147.jpg",
+          "colorName": "Crimson Accent",
+          "colorNameBn": "ক্রিমসন অ্যাকসেন্ট",
+          "colorHex": "#991B1B"
+        }
+      ],
+      "youtubeUrl": "",
+      "sections": ["mens", "new_arrivals", "special", "featured", "you_may_like"],
+      "active": true,
+      "rating": 4.9,
+      "reviewCount": 11,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    }
+  ],
+  "reviews": [
+    {
+      "id": "rev_1",
+      "productId": "prod_cr7_jersey_01",
+      "productName": "CR7 অ্যারো-মেশ প্রো ম্যাচ জার্সি",
+      "userId": "seed_user_1",
+      "authorName": "তানভীর আহমেদ · ঢাকা",
+      "rating": 5,
+      "comment": "কাপড়ের মান অসাধারণ! দুইটা কালার একসাথে অর্ডার করেছিলাম, ডেলিভারি ২৪ ঘণ্টার মধ্যেই পেয়েছি।",
+      "approved": true,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "rev_2",
+      "productId": "prod_cr7_hoodie_02",
+      "productName": "CR7 ৪২০ জিএসএম হেভিওয়েট স্ট্রিট হুডি",
+      "userId": "seed_user_2",
+      "authorName": "মাহিনুর রহমান · চট্টগ্রাম",
+      "rating": 5,
+      "comment": "Heavyweight cotton quality is genuinely export-grade. Stitching and fit are clean.",
+      "approved": true,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "rev_3",
+      "productId": "prod_cr7_womens_04",
+      "productName": "CR7 উইমেনস রিবড স্টুডিও জিপ ও ট্র্যাক সেট",
+      "userId": "seed_user_3",
+      "authorName": "নুসরাত জাহান · সিলেট",
+      "rating": 5,
+      "comment": "খুবই কমফোর্টেবল এবং ছবির সাথে হুবহু মিল আছে। আবারও অর্ডার করবো ইনশাআল্লাহ।",
+      "approved": true,
+      "createdAt": "2026-12-05T00:00:00.000Z",
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    }
+  ],
+  "socialPosts": [
+    {
+      "id": "soc_1",
+      "platform": "instagram",
+      "captionEn": "Obsidian Technical Drop · Available Nationwide",
+      "captionBn": "অবসিডিয়ান টেকনিক্যাল ড্রপ · এখন সারাদেশে উপলব্ধ",
+      "image": "/src/assets/images/hero_flagship_sportswear_1796458588908.jpg",
+      "url": "https://instagram.com",
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "soc_2",
+      "platform": "facebook",
+      "captionEn": "Studio Athleisure Lookbook 2026",
+      "captionBn": "স্টুডিও অ্যাথলেজার লুকবুক ২০২৬",
+      "image": "/src/assets/images/hero_womens_athleisure_1796458590457.jpg",
+      "url": "https://facebook.com",
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "soc_3",
+      "platform": "tiktok",
+      "captionEn": "Aero-Mesh Jersey Breathability Test",
+      "captionBn": "অ্যারো-মেশ জার্সি কোয়ালিটি রিভিউ",
+      "image": "/src/assets/images/product_jersey_pro_1796458590147.jpg",
+      "url": "https://tiktok.com",
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    },
+    {
+      "id": "soc_4",
+      "platform": "youtube",
+      "captionEn": "Cloud Runner Unboxing & Review",
+      "captionBn": "ক্লাউড রানার আনবক্সিং ও রিভিউ",
+      "image": "/src/assets/images/product_sneakers_runner_1796458590570.jpg",
+      "url": "https://youtube.com",
+      "active": true,
+      "updatedAt": "2026-12-05T00:00:00.000Z"
+    }
+  ]
+}

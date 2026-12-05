@@ -1,0 +1,36 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    --brand-primary: #111827;
+    --brand-accent: #C81E1E;
+    --surface-canvas: #FAFAFA;
+    --surface-card: #FFFFFF;
+    --border-hairline: #E5E7EB;
+  }
+
+  body {
+    font-family: "Hind Siliguri", "Outfit", system-ui, -apple-system, sans-serif;
+    background-color: var(--surface-canvas);
+    color: var(--brand-primary);
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: "Outfit", "Hind Siliguri", system-ui, sans-serif;
+  }
+
+  .font-mono-num {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+}

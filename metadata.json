@@ -1,0 +1,6 @@
+{
+  "name": "CR7 STAR SPORTS",
+  "description": "বাংলাদেশের আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার ব্র্যান্ড CR7 STAR SPORTS-এর পূর্ণাঙ্গ ই-কমার্স ওয়েবসাইট ও অ্যাডমিন ড্যাশবোর্ড।",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
