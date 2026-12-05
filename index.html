@@ -16,27 +16,11 @@
       href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Outfit:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
+    <!-- CR7_STANDALONE_CSS_START --><!-- CR7_STANDALONE_CSS_END -->
   </head>
   <body class="bg-[#FAFAFA] text-[#111827] antialiased selection:bg-[#111827] selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
-    <script>
-      (function () {
-        if (window.__CR7_APP_READY__ || window.__CR7_STANDALONE_LOADING__) return;
-        var isViteDev = !!document.querySelector('script[src*="/@vite/client"]');
-        var rawMainScript = document.querySelector('script[src="/src/main.tsx"]');
-        if (!isViteDev && rawMainScript) {
-          window.__CR7_STANDALONE_LOADING__ = true;
-          var link = document.createElement('link');
-          link.rel = 'stylesheet';
-          link.href = './standalone/app.css';
-          document.head.appendChild(link);
-          var script = document.createElement('script');
-          script.type = 'module';
-          script.src = './standalone/app.js';
-          document.body.appendChild(script);
-        }
-      })();
-    </script>
+    <!-- CR7_STANDALONE_JS_START --><!-- CR7_STANDALONE_JS_END -->
   </body>
 </html>

@@ -1,5 +1,6 @@
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
+import {transformSync} from 'esbuild';
 import fs from 'fs';
 import path from 'path';
 import {defineConfig} from 'vite';
@@ -10,9 +11,19 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
-      // Copies src/assets into dist/ so root-relative URLs like
-      // "/src/assets/images/..." (e.g. generate_image output) still resolve
-      // in production builds. Do not remove.
+      {
+        name: 'cr7-standalone-singlefile',
+        transformIndexHtml: {
+          order: 'pre',
+          handler(html: string) {
+            return html
+              .replace(/<!-- CR7_STANDALONE_CSS_START -->[\s\S]*?<!-- CR7_STANDALONE_CSS_END -->/g, '')
+              .replace(/<!-- CR7_STANDALONE_JS_START -->[\s\S]*?<!-- CR7_STANDALONE_JS_END -->/g, '');
+          },
+        },
+      },
+      // Copies src/assets into dist/ and embeds full HTML+CSS+JS into root index.html
+      // so root index.html loads immediately on GitHub Pages / static hosts / file:// without extra build steps.
       {
         name: 'copy-unbundled-src-assets',
         apply: 'build',
@@ -27,23 +38,47 @@ export default defineConfig(() => {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
 
-          // Sync single-bundle JS & CSS to /standalone so root index.html renders immediately on static hosts / raw GitHub Pages
+          if (process.env.CI) {
+            return;
+          }
+
           const distBundleDir = path.resolve(distDir, 'assets');
-          const standaloneDir = path.resolve(__dirname, 'standalone');
-          if (fs.existsSync(distBundleDir)) {
+          const rootIndexPath = path.resolve(__dirname, 'index.html');
+          if (fs.existsSync(distBundleDir) && fs.existsSync(rootIndexPath)) {
             const files = fs.readdirSync(distBundleDir, {withFileTypes: true});
             const jsFile = files.find((f) => f.isFile() && f.name.endsWith('.js'));
             const cssFile = files.find((f) => f.isFile() && f.name.endsWith('.css'));
             if (jsFile && cssFile) {
-              fs.mkdirSync(standaloneDir, {recursive: true});
-              fs.copyFileSync(
-                path.resolve(distBundleDir, jsFile.name),
-                path.resolve(standaloneDir, 'app.js')
-              );
-              fs.copyFileSync(
-                path.resolve(distBundleDir, cssFile.name),
-                path.resolve(standaloneDir, 'app.css')
-              );
+              const rawCss = fs.readFileSync(path.resolve(distBundleDir, cssFile.name), 'utf8');
+              const safeCss = rawCss
+                .replace(/^@charset\s+"[^"]+";\s*/i, '')
+                .replace(/<\/style/gi, '<\\/style');
+
+              const rawJs = fs.readFileSync(path.resolve(distBundleDir, jsFile.name), 'utf8');
+              const iife = transformSync(rawJs, {
+                format: 'iife',
+                minify: true,
+                target: ['es2020'],
+              });
+              const safeJs = iife.code.replace(/([^\\])<\/script/gi, '$1<\\/script');
+
+              const cssBlock = `<!-- CR7_STANDALONE_CSS_START -->\n    <style id="cr7-standalone-css">${safeCss}</style>\n    <!-- CR7_STANDALONE_CSS_END -->`;
+              const jsBlock = `<!-- CR7_STANDALONE_JS_START -->\n    <script>\n      if (!window.__CR7_APP_READY__ && !document.querySelector('script[src*="/@vite/client"]') && document.querySelector('script[src="/src/main.tsx"]')) {\n        ${safeJs}\n      }\n    </script>\n    <!-- CR7_STANDALONE_JS_END -->`;
+
+              const currentHtml = fs.readFileSync(rootIndexPath, 'utf8');
+              const updatedHtml = currentHtml
+                .replace(
+                  /<!-- CR7_STANDALONE_CSS_START -->[\s\S]*?<!-- CR7_STANDALONE_CSS_END -->/,
+                  () => cssBlock
+                )
+                .replace(
+                  /<!-- CR7_STANDALONE_JS_START -->[\s\S]*?<!-- CR7_STANDALONE_JS_END -->/,
+                  () => jsBlock
+                );
+
+              if (updatedHtml !== currentHtml) {
+                fs.writeFileSync(rootIndexPath, updatedHtml, 'utf8');
+              }
             }
           }
         },
