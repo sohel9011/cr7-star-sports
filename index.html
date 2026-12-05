@@ -526,6 +526,46 @@
         background: var(--surface-alt);
       }
 
+      .btn-fb {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #1877f2;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        transition: all 0.16s ease;
+        text-decoration: none;
+      }
+
+      .btn-fb:hover {
+        background: #1465d8;
+        transform: translateY(-1px);
+      }
+
+      .btn-wa {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 10px 16px;
+        border-radius: 10px;
+        background: #25d366;
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        transition: all 0.16s ease;
+        text-decoration: none;
+      }
+
+      .btn-wa:hover {
+        background: #1ebe5b;
+        transform: translateY(-1px);
+      }
+
       .btn-white {
         display: inline-flex;
         align-items: center;
@@ -864,10 +904,30 @@
         color: #065f46;
         background: #ecfdf5;
         border: 1px solid #a7f3d0;
-        padding: 2px 6px;
-        border-radius: 5px;
+        padding: 3px 8px;
+        border-radius: 6px;
         font-weight: 600;
         width: fit-content;
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+      }
+
+      .admin-img-row {
+        display: grid;
+        grid-template-columns: 48px 1fr;
+        gap: 8px;
+        align-items: center;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 10px;
+      }
+
+      @media (min-width: 768px) {
+        .admin-img-row {
+          grid-template-columns: 48px 2fr 1.2fr 1.2fr 44px auto;
+        }
       }
 
       .card-btn-row {
@@ -1452,9 +1512,62 @@
         gap: 14px;
       }
 
+      .floating-social-dock {
+        position: fixed;
+        bottom: 22px;
+        right: 20px;
+        z-index: 44;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      .floating-social-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        color: #ffffff;
+        font-size: 12px;
+        font-weight: 700;
+        box-shadow: 0 10px 25px rgba(17, 24, 39, 0.22);
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+        text-decoration: none;
+      }
+
+      .floating-social-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 14px 28px rgba(17, 24, 39, 0.28);
+      }
+
+      .floating-social-btn.fb {
+        background: #1877f2;
+      }
+
+      .floating-social-btn.wa {
+        background: #25d366;
+      }
+
+      @media (max-width: 640px) {
+        .floating-social-dock {
+          bottom: 16px;
+          right: 14px;
+        }
+        .floating-social-btn span.dock-label {
+          display: none;
+        }
+        .floating-social-btn {
+          width: 46px;
+          height: 46px;
+          padding: 0;
+          justify-content: center;
+        }
+      }
+
       .toast-container {
         position: fixed;
-        bottom: 20px;
+        bottom: 144px;
         right: 20px;
         z-index: 100;
         display: flex;
@@ -1574,6 +1687,7 @@
     <div id="admin-login-modal" class="modal-backdrop hidden"></div>
     <div id="admin-dashboard-modal" class="admin-fullscreen hidden"></div>
     <div id="invoice-print-area" class="hidden"></div>
+    <div id="floating-social-dock" class="floating-social-dock"></div>
     <div id="toast-container" class="toast-container"></div>
     <script>
       (function () {
@@ -1681,7 +1795,7 @@
           announcementActive: true,
           defaultLanguage: 'bn',
           minOrderAmount: 300,
-          catalogVersion: 1,
+          catalogVersion: 3,
           sections: {
             heroBanner: true,
             categories: true,
@@ -1715,15 +1829,20 @@
             bank: { enabled: true, accountNumber: 'City Bank · A/C 1402998811001', accountType: 'Current Account', instructionEn: 'Transfer to City Bank Gulshan Branch.', instructionBn: 'সিটি ব্যাংক গুলশান শাখায় ট্রান্সফার করে রেফারেন্স নম্বর দিন।' },
           },
           social: {
-            whatsapp: '8801700000000',
-            facebook: 'https://facebook.com',
+            whatsapp: '8801306580745',
+            facebook: 'https://www.facebook.com/share/14v1KhozRpG/',
             tiktok: 'https://tiktok.com',
             instagram: 'https://instagram.com',
             youtube: 'https://youtube.com',
-            phone: '+880 1700-000000',
+            phone: '+880 1306-580745',
             email: 'support@cr7starsports.com',
             addressEn: 'House 24, Road 11, Banani, Dhaka 1213, Bangladesh',
             addressBn: 'বাড়ি ২৪, রোড ১১, বনানী, ঢাকা ১২১৩, বাংলাদেশ',
+          },
+          facebookAutoPost: {
+            enabled: false,
+            webhookUrl: '',
+            templateBn: '🔥 নতুন অর্ডার সম্পন্ন হয়েছে CR7 STAR SPORTS-এ!\nপণ্য: {product}\nমূল্য: {total}\nজেলা: {district}\nএখনই অর্ডার করুন 👇',
           },
           updatedAt: nowIso,
         };
@@ -1982,7 +2101,7 @@
 
         const DEFAULT_SOCIAL_POSTS = [
           { id: 'soc_1', platform: 'instagram', captionEn: 'Obsidian Technical Drop', captionBn: 'অবসিডিয়ান টেকনিক্যাল ড্রপ', image: '/src/assets/images/hero_flagship_sportswear_1796458588908.jpg', url: 'https://instagram.com', active: true },
-          { id: 'soc_2', platform: 'facebook', captionEn: 'Studio Athleisure Lookbook', captionBn: 'স্টুডিও অ্যাথলেজার লুকবুক', image: '/src/assets/images/hero_womens_athleisure_1796458590457.jpg', url: 'https://facebook.com', active: true },
+          { id: 'soc_2', platform: 'facebook', captionEn: 'Studio Athleisure Lookbook', captionBn: 'স্টুডিও অ্যাথলেজার লুকবুক', image: '/src/assets/images/hero_womens_athleisure_1796458590457.jpg', url: 'https://www.facebook.com/share/14v1KhozRpG/', active: true },
           { id: 'soc_3', platform: 'tiktok', captionEn: 'Aero-Mesh Breathability Test', captionBn: 'অ্যারো-মেশ জার্সি কোয়ালিটি রিভিউ', image: '/src/assets/images/product_jersey_pro_1796458590147.jpg', url: 'https://tiktok.com', active: true },
           { id: 'soc_4', platform: 'youtube', captionEn: 'Cloud Runner Unboxing', captionBn: 'ক্লাউড রানার আনবক্সিং ও রিভিউ', image: '/src/assets/images/product_sneakers_runner_1796458590570.jpg', url: 'https://youtube.com', active: true },
         ];
@@ -2014,7 +2133,7 @@
 
         function getDefaultSnapshot() {
           return {
-            version: 1,
+            version: 3,
             updatedAt: DEFAULT_STORE_CONFIG.updatedAt,
             config: JSON.parse(JSON.stringify(DEFAULT_STORE_CONFIG)),
             categories: JSON.parse(JSON.stringify(DEFAULT_CATEGORIES)),
@@ -2057,8 +2176,11 @@
           adminQuestions: [],
           adminReviews: [],
           editingProductId: null,
+          productFormDraft: null,
           editingCategoryId: null,
           editingBannerId: null,
+          adminToken: '',
+          fbServerStatus: null,
           fb: null, // Holds Firebase SDK handles when online
         };
 
@@ -2073,6 +2195,109 @@
 
         function formatBDT(n) {
           return '৳' + Math.round(Number(n) || 0).toLocaleString('en-US');
+        }
+
+        function getSocialUrls() {
+          const soc = (state.snapshot.config && state.snapshot.config.social) || DEFAULT_STORE_CONFIG.social;
+          const fbUrl = (soc.facebook || 'https://www.facebook.com/share/14v1KhozRpG/').trim() || 'https://www.facebook.com/share/14v1KhozRpG/';
+          const waNum = (soc.whatsapp || '8801306580745').replace(/\D/g, '') || '8801306580745';
+          return {
+            fbUrl,
+            waNum,
+            waUrl: `https://wa.me/${waNum}`,
+          };
+        }
+
+        function getSocialSvg(type, size = 16) {
+          if (type === 'facebook') {
+            return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M22 12.07C22 6.49 17.52 2 12 2S2 6.49 2 12.07c0 5.02 3.66 9.18 8.44 9.93v-7.03H7.9v-2.9h2.54V9.85c0-2.51 1.49-3.9 3.78-3.9 1.1 0 2.24.2 2.24.2v2.46h-1.26c-1.24 0-1.63.77-1.63 1.56v1.88h2.77l-.44 2.9h-2.33V22c4.78-.75 8.43-4.91 8.43-9.93z"/></svg>`;
+          }
+          return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.46 1.32 4.95L2 22l5.26-1.38a9.87 9.87 0 0 0 4.78 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.79 14.12c-.24.68-1.42 1.3-1.97 1.38-.51.08-1.15.11-1.85-.11-.43-.14-.98-.32-1.69-.63-2.97-1.28-4.91-4.27-5.06-4.47-.15-.2-1.21-1.61-1.21-3.07 0-1.46.76-2.18 1.03-2.48.27-.3.59-.38.79-.38.2 0 .39.01.56.01.18 0 .42-.07.66.5.24.59.83 2.04.9 2.19.07.15.12.33.02.53-.1.2-.15.33-.3.5-.15.18-.32.4-.45.54-.15.15-.31.31-.13.61.18.3.78 1.29 1.68 2.09 1.15 1.03 2.13 1.35 2.43 1.5.3.15.48.12.66-.07.18-.2.76-.88.96-1.18.2-.3.4-.25.68-.15.28.1 1.77.83 2.07.98.3.15.5.23.58.36.07.13.07.76-.17 1.44z"/></svg>`;
+        }
+
+        function buildFacebookShareUrl(quoteText) {
+          const baseUrl = window.location.protocol.startsWith('http')
+            ? window.location.href.split('#')[0]
+            : 'https://sohel9011.github.io/cr7-star-sports/';
+          return `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(baseUrl)}&quote=${encodeURIComponent(quoteText || 'CR7 STAR SPORTS')}`;
+        }
+
+        function renderFloatingSocialDock() {
+          const dock = document.getElementById('floating-social-dock');
+          if (!dock) return;
+          const isBn = state.lang === 'bn';
+          const { fbUrl, waUrl } = getSocialUrls();
+          const waHello = encodeURIComponent(isBn ? 'আসসালামু আলাইকুম, CR7 STAR SPORTS থেকে পণ্য অর্ডার / তথ্য জানতে চাচ্ছি।' : 'Hello, I want to inquire about CR7 STAR SPORTS products.');
+          dock.innerHTML = `
+            <a href="${escHtml(fbUrl)}" target="_blank" rel="noopener noreferrer" class="floating-social-btn fb" title="Facebook Page">
+              ${getSocialSvg('facebook', 18)}
+              <span class="dock-label">${isBn ? 'Facebook পেজ' : 'Facebook'}</span>
+            </a>
+            <a href="${escHtml(waUrl)}?text=${waHello}" target="_blank" rel="noopener noreferrer" class="floating-social-btn wa" title="WhatsApp Chat">
+              ${getSocialSvg('whatsapp', 18)}
+              <span class="dock-label">${isBn ? 'WhatsApp চ্যাট' : 'WhatsApp'}</span>
+            </a>
+          `;
+        }
+
+        async function triggerFacebookOrderPost(orderObj) {
+          const cfg = state.snapshot.config || DEFAULT_STORE_CONFIG;
+          const fbAuto = cfg.facebookAutoPost || DEFAULT_STORE_CONFIG.facebookAutoPost;
+          const isBn = state.lang === 'bn';
+          const itemsSummary = (orderObj.items || [])
+            .map((it) => `${isBn ? it.nameBn || it.nameEn : it.nameEn} (${it.colorName}, ${it.size} × ${it.qty})`)
+            .join(', ');
+          const totalStr = formatBDT(orderObj.totalAmount || 0);
+          const storeUrl = window.location.protocol.startsWith('http')
+            ? window.location.href.split('#')[0]
+            : 'https://sohel9011.github.io/cr7-star-sports/';
+
+          const payload = {
+            orderId: orderObj.orderId,
+            productName: itemsSummary || 'CR7 STAR SPORTS Product',
+            total: totalStr,
+            district: orderObj.district || 'Dhaka',
+            storeUrl,
+            webhookUrl: (fbAuto.webhookUrl || '').trim(),
+            template: fbAuto.templateBn || DEFAULT_STORE_CONFIG.facebookAutoPost.templateBn,
+          };
+
+          // Try backend API first (handles Meta Graph API Page Access Token + server Webhook)
+          try {
+            if (window.location.protocol.startsWith('http')) {
+              const r = await fetch('/api/integrations/facebook-post', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+              });
+              if (r.ok) {
+                const d = await r.json().catch(() => ({}));
+                if (d?.ok && !d?.skipped) return d;
+              }
+            }
+          } catch {
+            // ignore static host failure and fall back to direct webhook if enabled
+          }
+
+          // Static GitHub Pages fallback: direct HTTPS webhook (Cloudflare Worker / Make.com / Zapier)
+          if (fbAuto.enabled && fbAuto.webhookUrl && /^https:\/\//i.test(fbAuto.webhookUrl.trim())) {
+            try {
+              const msg = payload.template
+                .replace(/\{product\}/g, payload.productName)
+                .replace(/\{total\}/g, payload.total)
+                .replace(/\{district\}/g, payload.district)
+                .replace(/\{orderId\}/g, payload.orderId);
+              await fetch(fbAuto.webhookUrl.trim(), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(Object.assign({ event: 'order_purchased', message: msg }, payload)),
+              });
+              return { ok: true, mode: 'webhook_direct' };
+            } catch {
+              // ignore webhook network errors
+            }
+          }
+          return { ok: false, skipped: true };
         }
 
         function resolveImgSrc(src) {
@@ -2449,6 +2674,12 @@
                           <button type="button" class="btn-accent" id="hero-track-btn">
                             ${isBn ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}
                           </button>
+                          <a href="${escHtml(getSocialUrls().waUrl)}?text=${encodeURIComponent(isBn ? 'আসসালামু আলাইকুম, আমি CR7 STAR SPORTS থেকে পণ্য অর্ডার করতে চাই।' : 'Hello, I want to order from CR7 STAR SPORTS.')}" target="_blank" rel="noopener noreferrer" class="btn-wa">
+                            ${getSocialSvg('whatsapp', 15)} ${isBn ? 'WhatsApp অর্ডার' : 'WhatsApp Order'}
+                          </a>
+                          <a href="${escHtml(getSocialUrls().fbUrl)}" target="_blank" rel="noopener noreferrer" class="btn-fb">
+                            ${getSocialSvg('facebook', 15)} ${isBn ? 'Facebook পেজ' : 'Facebook Page'}
+                          </a>
                         </div>
                       </div>
                     </div>`
@@ -2632,6 +2863,14 @@
                 <section class="store-section">
                   <div class="section-head">
                     <h2 class="section-title">${isBn ? 'সোশ্যাল ফিড' : 'Follow Our Community'}</h2>
+                    <div style="display:flex;flex-wrap:wrap;gap:8px;">
+                      <a href="${escHtml(getSocialUrls().fbUrl)}" target="_blank" rel="noopener noreferrer" class="btn-fb" style="padding:8px 14px;font-size:12px;">
+                        ${getSocialSvg('facebook', 14)} ${isBn ? 'Facebook পেজে যুক্ত হন' : 'Follow on Facebook'}
+                      </a>
+                      <a href="${escHtml(getSocialUrls().waUrl)}" target="_blank" rel="noopener noreferrer" class="btn-wa" style="padding:8px 14px;font-size:12px;">
+                        ${getSocialSvg('whatsapp', 14)} ${isBn ? 'WhatsApp-এ মেসেজ দিন' : 'Chat on WhatsApp'}
+                      </a>
+                    </div>
                   </div>
                   <div class="social-grid">
                     ${posts
@@ -2832,6 +3071,14 @@
                   <p style="font-size:13px;color:#9ca3af;line-height:1.6;">
                     ${isBn ? 'প্রিমিয়াম কোয়ালিটি জার্সি, হুডি, ট্র্যাকস্যুট ও স্পোর্টসওয়্যার। সারা বাংলাদেশে দ্রুত হোম ডেলিভারি ও পাইকারি সুবিধা।' : 'Export-grade jerseys, hoodies, tracksuits and footwear delivered nationwide across Bangladesh.'}
                   </p>
+                  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;">
+                    <a href="${escHtml(getSocialUrls().fbUrl)}" target="_blank" rel="noopener noreferrer" class="btn-fb" style="padding:8px 13px;font-size:12px;">
+                      ${getSocialSvg('facebook', 14)} ${isBn ? 'Facebook পেজ' : 'Facebook'}
+                    </a>
+                    <a href="${escHtml(getSocialUrls().waUrl)}" target="_blank" rel="noopener noreferrer" class="btn-wa" style="padding:8px 13px;font-size:12px;">
+                      ${getSocialSvg('whatsapp', 14)} ${isBn ? 'WhatsApp চ্যাট' : 'WhatsApp'}
+                    </a>
+                  </div>
                 </div>
                 <div>
                   <div class="footer-heading">${isBn ? 'শপ লিংকস' : 'Shop'}</div>
@@ -2938,7 +3185,7 @@
           const totalQty = state.pdpVariants.reduce((s, v) => s + (Number(v.qty) || 0), 0);
           const unitPrice = p.salePrice && p.salePrice < p.regularPrice ? p.salePrice : p.regularPrice;
           const totalPrice = unitPrice * totalQty;
-          const waNum = (state.snapshot.config?.social?.whatsapp || '8801700000000').replace(/\D/g, '');
+          const waNum = (state.snapshot.config?.social?.whatsapp || '8801306580745').replace(/\D/g, '');
           const waText = encodeURIComponent(
             isBn
               ? `আসসালামু আলাইকুম, আমি "${p.nameBn || p.nameEn}" (SKU: ${p.sku}) পণ্যটির হোলসেল/পাইকারি রেট জানতে চাচ্ছি।`
@@ -3054,6 +3301,18 @@
                       <button type="button" id="pdp-buy-now-btn" class="btn-accent" style="padding:13px;font-size:14px;">
                         ⚡ ${isBn ? 'সরাসরি অর্ডার করুন' : 'Order Now'}
                       </button>
+                    </div>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px;">
+                      <a href="https://wa.me/${escHtml(waNum)}?text=${encodeURIComponent(
+                        isBn
+                          ? `আসসালামু আলাইকুম, আমি "${p.nameBn || p.nameEn}" (${totalQty} পিস, মোট ${formatBDT(totalPrice)}) WhatsApp-এ অর্ডার করতে চাই।`
+                          : `Hello, I want to order "${p.nameEn}" (${totalQty} pcs, Total ${formatBDT(totalPrice)}) via WhatsApp.`
+                      )}" target="_blank" rel="noopener noreferrer" class="btn-wa" style="padding:10px;font-size:12px;">
+                        ${getSocialSvg('whatsapp', 15)} ${isBn ? 'WhatsApp অর্ডার' : 'Order on WhatsApp'}
+                      </a>
+                      <a href="${escHtml(buildFacebookShareUrl(`${isBn ? p.nameBn : p.nameEn} — ${formatBDT(unitPrice)} @ CR7 STAR SPORTS`))}" target="_blank" rel="noopener noreferrer" class="btn-fb" style="padding:10px;font-size:12px;">
+                        ${getSocialSvg('facebook', 15)} ${isBn ? 'Facebook-এ শেয়ার' : 'Share on Facebook'}
+                      </a>
                     </div>
                   </div>
                 </div>
@@ -3740,6 +3999,11 @@
             saveJson(CART_KEY, []);
             renderHeader();
             modal.classList.add('hidden');
+            triggerFacebookOrderPost(orderObj).then((fbRes) => {
+              if (fbRes?.ok && !fbRes?.skipped) {
+                showToast(isBn ? 'অর্ডারটি Facebook পেজে অটো-পোস্ট হয়েছে!' : 'Order auto-posted to Facebook Page!');
+              }
+            });
             openOrderConfirmModal(orderObj);
           };
         }
@@ -3747,6 +4011,18 @@
         function openOrderConfirmModal(order) {
           const isBn = state.lang === 'bn';
           const modal = document.getElementById('confirm-modal');
+          const { fbUrl, waUrl } = getSocialUrls();
+          const itemList = (order.items || [])
+            .map((it) => `${isBn ? it.nameBn || it.nameEn : it.nameEn} (${it.colorName}, ${it.size} × ${it.qty})`)
+            .join(', ');
+          const waConfirmMsg = encodeURIComponent(
+            isBn
+              ? `নতুন অর্ডার কনফার্মেশন\nঅর্ডার আইডি: ${order.orderId}\nপণ্য: ${itemList}\nমোট: ${formatBDT(order.totalAmount)}\nজেলা: ${order.district}`
+              : `Order Confirmation\nOrder ID: ${order.orderId}\nItems: ${itemList}\nTotal: ${formatBDT(order.totalAmount)}\nDistrict: ${order.district}`
+          );
+          const fbShareQuote = isBn
+            ? `আমি মাত্র CR7 STAR SPORTS থেকে "${itemList}" অর্ডার করেছি! (${formatBDT(order.totalAmount)})`
+            : `Just ordered "${itemList}" from CR7 STAR SPORTS!`;
           modal.innerHTML = `
             <div class="modal-card modal-card-sm">
               <div class="modal-body" style="text-align:center;padding:32px 24px;">
@@ -3758,9 +4034,22 @@
                 <div class="font-mono" style="font-size:18px;font-weight:800;padding:12px;background:var(--surface-alt);border:1px dashed var(--border-strong);border-radius:10px;margin-bottom:16px;">
                   ${escHtml(order.orderId)}
                 </div>
-                <div style="display:flex;gap:10px;justify-content:center;">
+                <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;">
+                  <a href="${escHtml(waUrl)}?text=${waConfirmMsg}" target="_blank" rel="noopener noreferrer" class="btn-wa" style="font-size:12px;padding:10px;">
+                    ${getSocialSvg('whatsapp', 15)} ${isBn ? 'WhatsApp-এ পাঠান' : 'Send on WhatsApp'}
+                  </a>
+                  <a href="${escHtml(buildFacebookShareUrl(fbShareQuote))}" target="_blank" rel="noopener noreferrer" class="btn-fb" style="font-size:12px;padding:10px;">
+                    ${getSocialSvg('facebook', 15)} ${isBn ? 'Facebook-এ শেয়ার' : 'Share on Facebook'}
+                  </a>
+                </div>
+                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
                   <button type="button" id="conf-track-btn" class="btn-outline">${isBn ? 'অর্ডার ট্র্যাক করুন' : 'Track Order'}</button>
                   <button type="button" id="conf-done-btn" class="btn-primary">${isBn ? 'শপিং চালিয়ে যান' : 'Continue Shopping'}</button>
+                </div>
+                <div style="margin-top:12px;">
+                  <a href="${escHtml(fbUrl)}" target="_blank" rel="noopener noreferrer" style="font-size:12px;color:#1877f2;font-weight:700;">
+                    ${isBn ? 'আমাদের অফিসিয়াল Facebook পেজ ভিজিট করুন ↗' : 'Visit our Official Facebook Page ↗'}
+                  </a>
                 </div>
               </div>
             </div>
@@ -3897,7 +4186,7 @@
                             <td>${isBn ? 'হোলসেল / পাইকারি' : 'Wholesale'}</td>
                             ${items
                               .map((p) => {
-                                const waNum = (state.snapshot.config?.social?.whatsapp || '8801700000000').replace(/\D/g, '');
+                                const waNum = (state.snapshot.config?.social?.whatsapp || '8801306580745').replace(/\D/g, '');
                                 const msg = encodeURIComponent(isBn ? `${p.nameBn || p.nameEn} এর হোলসেল রেট জানতে চাই।` : `Wholesale inquiry for ${p.nameEn}`);
                                 return `<td><a href="https://wa.me/${escHtml(waNum)}?text=${msg}" target="_blank" rel="noopener noreferrer" class="wholesale-tag">💬 ${isBn ? 'WhatsApp করুন' : 'WhatsApp Inquiry'}</a></td>`;
                               })
@@ -4108,14 +4397,17 @@
             const localSaved = localStorage.getItem(LOCAL_PASSCODE_KEY) || 'cr7admin2026';
             let serverOk = false;
             try {
-              const r = await fetch('/api/admin/login', {
+              const r = await fetch('/api/admin/login-passcode', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ passcode: pass }),
               });
               if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
                 const d = await r.json();
-                if (d?.ok) serverOk = true;
+                if (d?.ok) {
+                  serverOk = true;
+                  if (d.token) state.adminToken = d.token;
+                }
               }
             } catch {
               // static host fallback
@@ -4136,6 +4428,18 @@
             try {
               const cred = await state.fb.authMod.signInWithPopup(state.fb.auth, state.fb.googleProvider);
               if (cred.user?.email?.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase()) {
+                try {
+                  const idToken = await cred.user.getIdToken();
+                  const sr = await fetch('/api/admin/google-session', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ idToken }),
+                  });
+                  if (sr.ok) {
+                    const sd = await sr.json();
+                    if (sd?.token) state.adminToken = sd.token;
+                  }
+                } catch {}
                 state.adminAuthed = true;
                 state.isGoogleAdmin = true;
                 modal.classList.add('hidden');
@@ -4193,9 +4497,11 @@
             }
           }
           try {
+            const hdrs = { 'Content-Type': 'application/json' };
+            if (state.adminToken) hdrs['Authorization'] = `Bearer ${state.adminToken}`;
             await fetch('/api/admin/catalog-sync', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              headers: hdrs,
               body: JSON.stringify(state.snapshot),
             });
           } catch {
@@ -4323,48 +4629,275 @@
 
           if (tab === 'products') {
             const editP = products.find((x) => x.id === state.editingProductId);
+            if (!state.productFormDraft) {
+              state.productFormDraft = editP
+                ? JSON.parse(JSON.stringify(editP))
+                : {
+                    nameBn: '',
+                    nameEn: '',
+                    sku: 'CR7-' + Date.now().toString().slice(-4),
+                    categoryId: (state.snapshot.categories[0] && state.snapshot.categories[0].id) || 'cat_jerseys',
+                    regularPrice: 1500,
+                    salePrice: 1190,
+                    stock: 30,
+                    lowStockThreshold: 5,
+                    active: true,
+                    sizes: ['M', 'L', 'XL'],
+                    youtubeUrl: '',
+                    descBn: '',
+                    descEn: '',
+                    sections: ['new_arrivals', 'featured'],
+                    images: [
+                      {
+                        url: '/src/assets/images/product_jersey_pro_1796458590147.jpg',
+                        colorName: 'Obsidian Black',
+                        colorNameBn: 'অবসিডিয়ান ব্ল্যাক',
+                        colorHex: '#111827',
+                      },
+                    ],
+                  };
+            }
+            const d = state.productFormDraft;
+            const regVal = Number(d.regularPrice) || 0;
+            const saleVal = Number(d.salePrice) || 0;
+            const calcDisc = regVal > saleVal && regVal > 0 ? Math.round(((regVal - saleVal) / regVal) * 100) : 0;
+            const ytValid = Boolean(getYoutubeEmbed(d.youtubeUrl));
+            const sizeChoices = ['XS', 'S', 'M', 'L', 'XL', 'XXL', '38', '39', '40', '41', '42', '43', '44', 'Free Size'];
+            const sectionChoices = [
+              { id: 'new_arrivals', bn: 'নিউ অ্যারাইভালস', en: 'New Arrivals' },
+              { id: 'best_sellers', bn: 'বেস্ট সেলার্স', en: 'Best Sellers' },
+              { id: 'mens', bn: 'মেনস ফ্যাশন', en: "Men's Fashion" },
+              { id: 'womens', bn: 'উইমেনস ফ্যাশন', en: "Women's Fashion" },
+              { id: 'special', bn: 'স্পেশাল কালেকশন', en: 'Special Collection' },
+              { id: 'featured', bn: 'ফিচার্ড', en: 'Featured' },
+              { id: 'trending', bn: 'ট্রেন্ডিং', en: 'Trending' },
+              { id: 'deals', bn: 'ডিসকাউন্ট ডিলস', en: 'Discount Deals' },
+              { id: 'you_may_like', bn: 'আপনার পছন্দ হতে পারে', en: 'You May Like' },
+            ];
+
             return `
-              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">${isBn ? 'পণ্য ম্যানেজমেন্ট' : 'Products CRUD'}</h2>
-              <form id="adm-product-form" class="admin-card">
-                <h3 style="font-size:15px;font-weight:700;margin-bottom:12px;">${editP ? 'Edit Product' : 'Add New Product'}</h3>
-                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
-                  <input id="p-name-bn" class="input-control" placeholder="নাম (বাংলা)" required value="${escHtml(editP?.nameBn || '')}" />
-                  <input id="p-name-en" class="input-control" placeholder="Name (English)" required value="${escHtml(editP?.nameEn || '')}" />
-                  <input id="p-sku" class="input-control font-mono" placeholder="SKU" required value="${escHtml(editP?.sku || 'CR7-' + Date.now().toString().slice(-4))}" />
-                  <select id="p-cat" class="input-control">
-                    ${(state.snapshot.categories || []).map((c) => `<option value="${escHtml(c.id)}" ${editP?.categoryId === c.id ? 'selected' : ''}>${escHtml(c.nameBn)} (${escHtml(c.nameEn)})</option>`).join('')}
-                  </select>
-                  <input type="number" id="p-reg" class="input-control" placeholder="Regular Price" required value="${escHtml(editP?.regularPrice || 1500)}" />
-                  <input type="number" id="p-sale" class="input-control" placeholder="Sale Price" required value="${escHtml(editP?.salePrice || 1190)}" />
-                  <input type="number" id="p-ws" class="input-control" placeholder="Wholesale Price" value="${escHtml(editP?.wholesalePrice || 950)}" />
-                  <input type="number" id="p-ws-min" class="input-control" placeholder="Min Wholesale Qty" value="${escHtml(editP?.minWholesaleQty || 5)}" />
-                  <input type="number" id="p-stock" class="input-control" placeholder="Stock" value="${escHtml(editP?.stock || 30)}" />
-                  <input id="p-sizes" class="input-control" placeholder="Sizes (comma separated: M,L,XL)" value="${escHtml((editP?.sizes || ['M', 'L', 'XL']).join(','))}" />
-                  <input id="p-yt" class="input-control" placeholder="YouTube Review URL" value="${escHtml(editP?.youtubeUrl || '')}" />
-                  <input id="p-sections" class="input-control" placeholder="Sections (mens,womens,new_arrivals,best_sellers,deals,featured)" value="${escHtml((editP?.sections || ['new_arrivals', 'featured']).join(','))}" />
+              <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-bottom:16px;">
+                <div>
+                  <h2 style="font-size:20px;font-weight:800;">${isBn ? '👕 পণ্য ম্যানেজমেন্ট (Products)' : '👕 Product Management'}</h2>
+                  <p style="font-size:12px;color:var(--muted);">${isBn ? 'নতুন পণ্য যোগ করুন, কালার ছবি, সাইজ, ইউটিউব রিভিউ ও সেকশন সেট করুন' : 'Add products, multi-color images, sizes, YouTube video & sections'}</p>
                 </div>
-                <textarea id="p-desc-bn" class="input-control" rows="2" style="margin-top:10px;" placeholder="বিবরণ (বাংলা)">${escHtml(editP?.descBn || '')}</textarea>
-                <textarea id="p-images-json" class="input-control font-mono" rows="2" style="margin-top:10px;" placeholder="Image URLs (one per line: url | ColorName | #Hex)">${escHtml((editP?.images || [{ url: '/src/assets/images/product_jersey_pro_1796458590147.jpg', colorName: 'Black', colorHex: '#111827' }]).map((im) => `${im.url}|${im.colorName}|${im.colorHex || '#111827'}`).join('\n'))}</textarea>
-                <div style="display:flex;gap:8px;margin-top:12px;">
-                  <button type="submit" class="btn-primary">${editP ? 'Update Product' : '+ Save Product'}</button>
-                  ${editP ? `<button type="button" id="p-cancel-edit" class="btn-outline">Cancel</button>` : ''}
+                <button type="button" id="p-reset-new" class="btn-outline">+ ${isBn ? 'নতুন পণ্য ফর্ম' : 'New Product Form'}</button>
+              </div>
+
+              <form id="adm-product-form" class="admin-card" style="display:flex;flex-direction:column;gap:18px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:10px;">
+                  <h3 style="font-size:16px;font-weight:800;">
+                    ${editP ? (isBn ? '✏️ পণ্য এডিট করুন' : '✏️ Edit Product') : (isBn ? '➕ নতুন পণ্য যোগ করুন' : '➕ Add New Product')}
+                  </h3>
+                  <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;cursor:pointer;">
+                    <input type="checkbox" id="p-active" ${d.active !== false ? 'checked' : ''} />
+                    ${isBn ? 'স্টোরে সক্রিয় (Active)' : 'Active in Store'}
+                  </label>
+                </div>
+
+                <!-- 1. Basic Info -->
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                  <div style="font-size:13px;font-weight:800;margin-bottom:10px;">১. ${isBn ? 'মৌলিক তথ্য ও ক্যাটাগরি' : 'Basic Info & Category'}</div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'পণ্যের নাম (বাংলা) *' : 'Product Name (Bangla) *'}</label>
+                      <input id="p-name-bn" class="input-control" placeholder="যেমন: CR7 প্রো ম্যাচ জার্সি" required value="${escHtml(d.nameBn || '')}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'পণ্যের নাম (English) *' : 'Product Name (English) *'}</label>
+                      <input id="p-name-en" class="input-control" placeholder="e.g. CR7 Pro Match Jersey" required value="${escHtml(d.nameEn || '')}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">SKU ${isBn ? 'কোড *' : 'Code *'}</label>
+                      <input id="p-sku" class="input-control font-mono" placeholder="CR7-JSY-101" required value="${escHtml(d.sku || '')}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'ক্যাটাগরি নির্বাচন করুন *' : 'Category *'}</label>
+                      <select id="p-cat" class="input-control">
+                        ${(state.snapshot.categories || []).map((c) => `<option value="${escHtml(c.id)}" ${d.categoryId === c.id ? 'selected' : ''}>${escHtml(c.nameBn)} (${escHtml(c.nameEn)})</option>`).join('')}
+                      </select>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2. Pricing & Stock -->
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                    <span style="font-size:13px;font-weight:800;">২. ${isBn ? 'মূল্য, ডিসকাউন্ট ও স্টক' : 'Pricing & Stock'}</span>
+                    <span id="p-disc-preview" class="pill-status" style="background:#fef2f2;color:var(--accent);">
+                      ${calcDisc > 0 ? `-${calcDisc}% ${isBn ? 'ছাড়' : 'OFF'}` : (isBn ? 'কোনো ছাড় নেই' : 'No Discount')}
+                    </span>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'রেগুলার মূল্য (৳) *' : 'Regular Price (৳) *'}</label>
+                      <input type="number" min="0" id="p-reg" class="input-control font-mono" required value="${escHtml(d.regularPrice ?? 1500)}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'বিক্রয় / অফার মূল্য (৳) *' : 'Sale Price (৳) *'}</label>
+                      <input type="number" min="0" id="p-sale" class="input-control font-mono" required value="${escHtml(d.salePrice ?? 1190)}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'স্টক পরিমাণ (Stock)' : 'Stock Quantity'}</label>
+                      <input type="number" min="0" id="p-stock" class="input-control font-mono" value="${escHtml(d.stock ?? 30)}" />
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'লো-স্টক সতর্কতা' : 'Low Stock Alert'}</label>
+                      <input type="number" min="0" id="p-low-stock" class="input-control font-mono" value="${escHtml(d.lowStockThreshold ?? 5)}" />
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 3. Sizes & Multi-Color Images -->
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                  <div style="font-size:13px;font-weight:800;margin-bottom:10px;">৩. ${isBn ? 'সাইজ এবং কালার ভিত্তিক ছবির তালিকা' : 'Sizes & Multi-Color Images'}</div>
+                  <div class="field-group">
+                    <label class="field-label">${isBn ? 'সাইজ সিলেক্ট করুন (ক্লিক করে যোগ/বাদ দিন অথবা নিচে লিখুন)' : 'Click Sizes to Toggle or Type Custom'}</label>
+                    <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+                      ${sizeChoices
+                        .map((sz) => {
+                          const activeSz = (d.sizes || []).includes(sz);
+                          return `<button type="button" class="size-pill ${activeSz ? 'active' : ''}" data-p-size-chip="${escHtml(sz)}">${escHtml(sz)}</button>`;
+                        })
+                        .join('')}
+                    </div>
+                    <input id="p-sizes" class="input-control font-mono" placeholder="M, L, XL, XXL" value="${escHtml((d.sizes || ['M', 'L', 'XL']).join(', '))}" />
+                  </div>
+
+                  <div style="margin-top:14px;">
+                    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+                      <label class="field-label" style="margin-bottom:0;">${isBn ? 'কালার ও ছবি (গ্যালারি থেকে আপলোড অথবা লিংক দিন)' : 'Color Variants & Images (Upload from Gallery or URL)'}</label>
+                      <button type="button" id="p-add-img-row" class="btn-outline" style="padding:5px 10px;font-size:12px;">+ ${isBn ? 'নতুন কালার/ছবি যোগ' : 'Add Color Row'}</button>
+                    </div>
+
+                    <label for="p-gallery-multi-input" id="p-gallery-dropzone" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:16px;margin-bottom:12px;border:2px dashed #9ca3af;border-radius:12px;background:var(--surface);cursor:pointer;text-align:center;">
+                      <span style="font-size:22px;">🖼️</span>
+                      <strong style="font-size:13px;color:var(--primary);">${isBn ? 'সরাসরি গ্যালারি থেকে একসাথে একাধিক (৩-৪টি+) ছবি আপলোড করুন' : 'Upload Multiple Photos Directly from Gallery (3-4+ at once)'}</strong>
+                      <span style="font-size:11px;color:var(--muted);">${isBn ? 'ক্লিক করে ফোন বা কম্পিউটারের গ্যালারি থেকে একসাথে একাধিক ছবি সিলেক্ট করুন (অটো-কম্প্রেস হবে)' : 'Click to select multiple images together from your gallery (auto-compressed)'}</span>
+                      <input type="file" id="p-gallery-multi-input" accept="image/*" multiple class="hidden" />
+                    </label>
+
+                    <div id="p-image-rows" style="display:flex;flex-direction:column;gap:8px;">
+                      ${(d.images || [])
+                        .map((im, i) => {
+                          const isDataUri = String(im.url || '').startsWith('data:image/');
+                          return `
+                        <div class="admin-img-row" data-img-row="${i}">
+                          <div style="width:48px;height:48px;border-radius:6px;overflow:hidden;border:1px solid var(--border);background:var(--surface-alt);">
+                            ${renderImgTag(im.url, im.colorName || 'Color', '')}
+                          </div>
+                          <div style="display:flex;gap:6px;align-items:center;">
+                            <input class="input-control font-mono" data-img-url="${i}" placeholder="${isDataUri ? (isBn ? '✓ গ্যালারির ছবি যুক্ত হয়েছে (বদলাতে URL দিন)' : '✓ Gallery image attached') : 'Image URL (https://... or upload)'}" value="${isDataUri ? '' : escHtml(im.url || '')}" ${isDataUri ? '' : 'required'} />
+                            <label class="btn-outline" style="padding:7px 10px;font-size:11px;white-space:nowrap;cursor:pointer;" title="${isBn ? 'গ্যালারি থেকে ছবি দিন' : 'Upload from Gallery'}">
+                              📷 ${isBn ? 'গ্যালারি' : 'Gallery'}
+                              <input type="file" accept="image/*" data-img-file="${i}" class="hidden" />
+                            </label>
+                          </div>
+                          <input class="input-control" data-img-col-en="${i}" placeholder="Color (English)" value="${escHtml(im.colorName || '')}" required />
+                          <input class="input-control" data-img-col-bn="${i}" placeholder="কালার (বাংলা)" value="${escHtml(im.colorNameBn || im.colorName || '')}" />
+                          <input type="color" class="input-control" style="padding:2px;height:38px;" data-img-hex="${i}" value="${escHtml(im.colorHex || '#111827')}" title="Color Hex" />
+                          <button type="button" class="icon-btn" style="width:36px;height:36px;color:var(--danger);" data-img-del="${i}" ${d.images.length <= 1 ? 'disabled' : ''}>✕</button>
+                        </div>`;
+                        })
+                        .join('')}
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4. YouTube & Descriptions -->
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                  <div style="font-size:13px;font-weight:800;margin-bottom:10px;">৪. ${isBn ? 'ইউটিউব ভিডিও রিভিউ ও পণ্যের বিবরণ' : 'YouTube Video & Descriptions'}</div>
+                  <div class="field-group">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <label class="field-label">🎥 ${isBn ? 'ইউটিউব ভিডিও লিঙ্ক (YouTube Review URL)' : 'YouTube Review Video URL'}</label>
+                      <span id="p-yt-badge" style="font-size:11px;font-weight:700;color:${ytValid ? 'var(--success)' : 'var(--muted)'};">
+                        ${d.youtubeUrl ? (ytValid ? (isBn ? '✓ সঠিক ইউটিউব লিঙ্ক' : '✓ Valid YouTube URL') : (isBn ? '⚠ লিঙ্কটি যাচাই করুন' : '⚠ Check URL')) : (isBn ? 'ঐচ্ছিক' : 'Optional')}
+                      </span>
+                    </div>
+                    <input id="p-yt" class="input-control font-mono" placeholder="https://www.youtube.com/watch?v=..." value="${escHtml(d.youtubeUrl || '')}" />
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;">
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'বিস্তারিত বিবরণ (বাংলা)' : 'Description (Bangla)'}</label>
+                      <textarea id="p-desc-bn" class="input-control" rows="3" placeholder="কাপড়ের মান, সাইজ ফিট এবং বৈশিষ্ট্য লিখুন...">${escHtml(d.descBn || '')}</textarea>
+                    </div>
+                    <div class="field-group" style="margin-bottom:0;">
+                      <label class="field-label">${isBn ? 'বিস্তারিত বিবরণ (English)' : 'Description (English)'}</label>
+                      <textarea id="p-desc-en" class="input-control" rows="3" placeholder="Fabric quality, fit, and product highlights...">${escHtml(d.descEn || '')}</textarea>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 5. Storefront Sections -->
+                <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:14px;">
+                  <div style="font-size:13px;font-weight:800;margin-bottom:10px;">৫. ${isBn ? 'হোমপেজের কোন সেকশনে দেখাবে' : 'Show in Homepage Sections'}</div>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;">
+                    ${sectionChoices
+                      .map(
+                        (sc) => `<label style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;">
+                          <input type="checkbox" data-p-sec="${sc.id}" ${(d.sections || []).includes(sc.id) ? 'checked' : ''} />
+                          <span>${isBn ? sc.bn : sc.en}</span>
+                        </label>`
+                      )
+                      .join('')}
+                  </div>
+                </div>
+
+                <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+                  <button type="submit" class="btn-accent" style="padding:12px 24px;font-size:14px;">
+                    ${editP ? (isBn ? '✓ পণ্য আপডেট করুন' : '✓ Update Product') : (isBn ? '✓ পণ্য সেভ ও পাবলিশ করুন' : '✓ Save & Publish Product')}
+                  </button>
+                  ${editP ? `<button type="button" id="p-cancel-edit" class="btn-outline">${isBn ? 'বাতিল করুন' : 'Cancel Edit'}</button>` : ''}
                 </div>
               </form>
+
               <div class="admin-card table-wrap">
+                <h3 style="font-size:15px;font-weight:800;margin-bottom:12px;">${isBn ? 'সব পণ্যের তালিকা' : 'All Products'} (${products.length})</h3>
                 <table class="data-table">
-                  <thead><tr><th>Product</th><th>SKU</th><th>Price</th><th>Stock</th><th>Action</th></tr></thead>
+                  <thead>
+                    <tr>
+                      <th>${isBn ? 'পণ্য' : 'Product'}</th>
+                      <th>SKU / ${isBn ? 'ক্যাটাগরি' : 'Category'}</th>
+                      <th>${isBn ? 'মূল্য' : 'Price'}</th>
+                      <th>${isBn ? 'কালার ও ভিডিও' : 'Media'}</th>
+                      <th>${isBn ? 'স্টক' : 'Stock'}</th>
+                      <th>${isBn ? 'অ্যাকশন' : 'Actions'}</th>
+                    </tr>
+                  </thead>
                   <tbody>
                     ${products
                       .map(
                         (p) => `
                       <tr>
-                        <td><strong>${escHtml(p.nameBn)}</strong><br><small>${escHtml(p.nameEn)}</small></td>
-                        <td class="font-mono">${escHtml(p.sku)}</td>
-                        <td class="font-mono">${formatBDT(p.salePrice)} <small>(Reg ${formatBDT(p.regularPrice)})</small></td>
-                        <td>${p.stock}</td>
                         <td>
-                          <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;" data-edit-prod="${escHtml(p.id)}">Edit</button>
-                          <button type="button" class="btn-outline" style="padding:4px 8px;font-size:11px;color:var(--danger);" data-del-prod="${escHtml(p.id)}">Delete</button>
+                          <div style="display:flex;align-items:center;gap:10px;">
+                            <div style="width:44px;height:52px;border-radius:6px;overflow:hidden;flex-shrink:0;background:var(--surface-alt);">
+                              ${renderImgTag(p.images?.[0]?.url, p.nameEn, '')}
+                            </div>
+                            <div>
+                              <strong>${escHtml(p.nameBn)}</strong><br>
+                              <small style="color:var(--muted);">${escHtml(p.nameEn)}</small>
+                            </div>
+                          </div>
+                        </td>
+                        <td>
+                          <div class="font-mono" style="font-size:12px;">${escHtml(p.sku)}</div>
+                          <small style="color:var(--muted);">${escHtml(isBn ? p.categoryNameBn : p.categoryNameEn)}</small>
+                        </td>
+                        <td class="font-mono">
+                          <strong>${formatBDT(p.salePrice)}</strong><br>
+                          <small style="color:var(--muted);text-decoration:line-through;">${formatBDT(p.regularPrice)}</small>
+                        </td>
+                        <td style="font-size:11px;">
+                          <div>🎨 ${(p.images || []).length} ${isBn ? 'টি কালার' : 'colors'}</div>
+                          ${p.youtubeUrl ? `<div style="color:var(--accent);font-weight:700;">🎥 YouTube ✓</div>` : ''}
+                        </td>
+                        <td class="font-mono">${p.stock}</td>
+                        <td>
+                          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                            <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;" data-edit-prod="${escHtml(p.id)}">✏️ Edit</button>
+                            <button type="button" class="btn-outline" style="padding:4px 9px;font-size:11px;color:var(--danger);" data-del-prod="${escHtml(p.id)}">🗑️</button>
+                          </div>
                         </td>
                       </tr>`
                       )
@@ -4542,18 +5075,67 @@
           }
 
           if (tab === 'branding') {
+            const soc = cfg.social || DEFAULT_STORE_CONFIG.social;
+            const fbAuto = cfg.facebookAutoPost || DEFAULT_STORE_CONFIG.facebookAutoPost;
+            const srv = state.fbServerStatus || {};
             return `
-              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">Brand & Theme Settings</h2>
-              <form id="adm-brand-form" class="admin-card">
+              <h2 style="font-size:20px;font-weight:800;margin-bottom:16px;">Brand, Theme, Social & Facebook Auto-Post</h2>
+              <form id="adm-brand-form" class="admin-card" style="margin-bottom:18px;">
                 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
                   <div class="field-group"><label class="field-label">Brand Name</label><input id="br-name" class="input-control" value="${escHtml(cfg.brandName)}" /></div>
                   <div class="field-group"><label class="field-label">Logo URL</label><input id="br-logo" class="input-control" value="${escHtml(cfg.logoUrl)}" /></div>
                   <div class="field-group"><label class="field-label">Primary Color</label><input type="color" id="br-prim" class="input-control" style="height:40px;" value="${escHtml(cfg.primaryColor || '#111827')}" /></div>
                   <div class="field-group"><label class="field-label">Accent Color</label><input type="color" id="br-acc" class="input-control" style="height:40px;" value="${escHtml(cfg.accentColor || '#C81E1E')}" /></div>
+                  <div class="field-group"><label class="field-label">WhatsApp Number</label><input id="br-wa" class="input-control font-mono" value="${escHtml(soc.whatsapp || '8801306580745')}" /></div>
+                  <div class="field-group"><label class="field-label">Phone Number</label><input id="br-phone" class="input-control font-mono" value="${escHtml(soc.phone || '+880 1306-580745')}" /></div>
+                  <div class="field-group"><label class="field-label">Facebook Page / Share URL</label><input id="br-fb" class="input-control" value="${escHtml(soc.facebook || '')}" /></div>
+                  <div class="field-group"><label class="field-label">YouTube URL</label><input id="br-yt" class="input-control" value="${escHtml(soc.youtube || '')}" /></div>
+                  <div class="field-group"><label class="field-label">Instagram URL</label><input id="br-ig" class="input-control" value="${escHtml(soc.instagram || '')}" /></div>
+                  <div class="field-group"><label class="field-label">TikTok URL</label><input id="br-tt" class="input-control" value="${escHtml(soc.tiktok || '')}" /></div>
                   <div class="field-group" style="grid-column:1/-1;"><label class="field-label">Announcement (বাংলা)</label><input id="br-ann-bn" class="input-control" value="${escHtml(cfg.announcementBn)}" /></div>
                   <div class="field-group" style="grid-column:1/-1;"><label class="field-label">Announcement (English)</label><input id="br-ann-en" class="input-control" value="${escHtml(cfg.announcementEn)}" /></div>
                 </div>
-                <button type="submit" class="btn-primary">Save Brand & Theme</button>
+                <button type="submit" class="btn-primary">Save Brand, Theme & Contacts</button>
+              </form>
+
+              <form id="adm-fb-autopost-form" class="admin-card" style="border-left:4px solid #1877f2;">
+                <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                  <strong style="font-size:15px;">📘 ${isBn ? 'Facebook অটো-পোস্ট সেটআপ (পণ্য কিনলে সরাসরি পেজে পোস্ট হবে)' : 'Facebook Auto-Post Setup (Post to Page on Purchase)'}</strong>
+                  <span style="font-size:11px;padding:3px 9px;border-radius:8px;background:${srv.hasToken ? '#ecfdf5' : '#fef3c7'};color:${srv.hasToken ? '#065f46' : '#92400e'};font-weight:700;">
+                    ${srv.hasToken ? '✓ Token Saved on Server' : 'Token Not Set Yet'}
+                  </span>
+                </div>
+                <p style="font-size:12px;color:var(--muted);margin-bottom:12px;line-height:1.5;">
+                  ${isBn
+                    ? 'কোনো কাস্টমার অর্ডার করলে সাথে সাথে আপনার Facebook পেজে পোস্ট হওয়ার জন্য নিচে Facebook Page ID ও Page Access Token দিন (অথবা Cloudflare Worker / Make.com Webhook URL দিন)। Token কেবল সার্ভারে সুরক্ষিতভাবে সেভ থাকবে।'
+                    : 'Enter your Facebook Page ID & Page Access Token (stored strictly on server) or a Cloudflare Worker / Make.com Webhook URL to auto-publish new purchase posts to your Facebook Page.'}
+                </p>
+                <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:12px;cursor:pointer;">
+                  <input type="checkbox" id="fb-auto-enabled" ${(srv.autoPostOnPurchase || fbAuto.enabled) ? 'checked' : ''} />
+                  <span>${isBn ? 'কাস্টমার পণ্য কিনলে সরাসরি Facebook-এ অটো-পোস্ট চালু রাখুন' : 'Enable Automatic Facebook Post on Purchase'}</span>
+                </label>
+                <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+                  <div class="field-group">
+                    <label class="field-label">Facebook Page ID</label>
+                    <input id="fb-page-id" class="input-control font-mono" value="${escHtml(srv.pageId || '')}" placeholder="e.g. 123456789012345" />
+                  </div>
+                  <div class="field-group">
+                    <label class="field-label">Page Access Token (Server Only)</label>
+                    <input type="password" id="fb-page-token" class="input-control font-mono" placeholder="${srv.hasToken ? '•••••••• (Saved — leave blank to keep)' : 'EAAG...'}" />
+                  </div>
+                  <div class="field-group" style="grid-column:1/-1;">
+                    <label class="field-label">Webhook / Cloudflare Worker URL (GitHub Pages-এও কাজ করবে)</label>
+                    <input id="fb-webhook-url" class="input-control font-mono" value="${escHtml(srv.webhookUrl || fbAuto.webhookUrl || '')}" placeholder="https://your-worker.workers.dev/fb-post" />
+                  </div>
+                  <div class="field-group" style="grid-column:1/-1;">
+                    <label class="field-label">Post Template ({product}, {total}, {district}, {orderId})</label>
+                    <textarea id="fb-post-template" class="input-control" rows="3">${escHtml(srv.postTemplate || fbAuto.templateBn || '')}</textarea>
+                  </div>
+                </div>
+                <div style="display:flex;flex-wrap:wrap;gap:10px;">
+                  <button type="submit" class="btn-fb">💾 ${isBn ? 'Facebook অটো-পোস্ট সেভ করুন' : 'Save Facebook Auto-Post'}</button>
+                  <button type="button" id="fb-test-post-btn" class="btn-outline">🚀 ${isBn ? 'টেস্ট পোস্ট পাঠান' : 'Send Test Post'}</button>
+                </div>
               </form>
             `;
           }
@@ -4662,13 +5244,94 @@
           }
 
           if (tab === 'products') {
+            const syncDraftFromDom = () => {
+              const d = state.productFormDraft;
+              if (!d) return;
+              d.nameBn = document.getElementById('p-name-bn')?.value || '';
+              d.nameEn = document.getElementById('p-name-en')?.value || '';
+              d.sku = document.getElementById('p-sku')?.value || '';
+              d.categoryId = document.getElementById('p-cat')?.value || d.categoryId;
+              d.active = Boolean(document.getElementById('p-active')?.checked);
+              d.regularPrice = Number(document.getElementById('p-reg')?.value) || 0;
+              d.salePrice = Number(document.getElementById('p-sale')?.value) || 0;
+              d.stock = Number(document.getElementById('p-stock')?.value) || 0;
+              d.lowStockThreshold = Number(document.getElementById('p-low-stock')?.value) || 5;
+              d.sizes = (document.getElementById('p-sizes')?.value || '')
+                .split(',')
+                .map((s) => s.trim())
+                .filter(Boolean);
+              d.youtubeUrl = (document.getElementById('p-yt')?.value || '').trim();
+              d.descBn = document.getElementById('p-desc-bn')?.value || '';
+              d.descEn = document.getElementById('p-desc-en')?.value || '';
+              d.sections = Array.from(document.querySelectorAll('[data-p-sec]:checked')).map((cb) => cb.getAttribute('data-p-sec'));
+              const prevImgs = Array.isArray(d.images) ? d.images : [];
+              const rows = [];
+              document.querySelectorAll('[data-img-row]').forEach((row) => {
+                const idx = Number(row.getAttribute('data-img-row'));
+                const typedUrl = row.querySelector(`[data-img-url="${idx}"]`)?.value.trim() || '';
+                const existingUrl = prevImgs[idx]?.url || '';
+                const url = typedUrl || (existingUrl.startsWith('data:image/') ? existingUrl : '');
+                const colorName = row.querySelector(`[data-img-col-en="${idx}"]`)?.value.trim() || 'Default';
+                const colorNameBn = row.querySelector(`[data-img-col-bn="${idx}"]`)?.value.trim() || colorName;
+                const colorHex = row.querySelector(`[data-img-hex="${idx}"]`)?.value || '#111827';
+                if (url) rows.push({ url, colorName, colorNameBn, colorHex });
+              });
+              if (rows.length > 0) d.images = rows;
+            };
+
+            const compressGalleryFile = (file) =>
+              new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onerror = () => reject(new Error('File read error'));
+                reader.onload = () => {
+                  const dataUrl = String(reader.result || '');
+                  const img = new Image();
+                  img.onerror = () => resolve(dataUrl);
+                  img.onload = () => {
+                    try {
+                      const maxDim = 900;
+                      let w = img.naturalWidth || img.width || 800;
+                      let h = img.naturalHeight || img.height || 800;
+                      if (w > maxDim || h > maxDim) {
+                        if (w >= h) {
+                          h = Math.round((h * maxDim) / w);
+                          w = maxDim;
+                        } else {
+                          w = Math.round((w * maxDim) / h);
+                          h = maxDim;
+                        }
+                      }
+                      const canvas = document.createElement('canvas');
+                      canvas.width = w;
+                      canvas.height = h;
+                      const ctx = canvas.getContext('2d');
+                      if (!ctx) return resolve(dataUrl);
+                      ctx.drawImage(img, 0, 0, w, h);
+                      const compressed = canvas.toDataURL('image/jpeg', 0.8);
+                      resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+                    } catch {
+                      resolve(dataUrl);
+                    }
+                  };
+                  img.src = dataUrl;
+                };
+                reader.readAsDataURL(file);
+              });
+
+            document.getElementById('p-reset-new')?.addEventListener('click', () => {
+              state.editingProductId = null;
+              state.productFormDraft = null;
+              renderAdminDashboard();
+            });
             document.getElementById('p-cancel-edit')?.addEventListener('click', () => {
               state.editingProductId = null;
+              state.productFormDraft = null;
               renderAdminDashboard();
             });
             document.querySelectorAll('[data-edit-prod]').forEach((b) => {
               b.addEventListener('click', () => {
                 state.editingProductId = b.getAttribute('data-edit-prod');
+                state.productFormDraft = null;
                 renderAdminDashboard();
               });
             });
@@ -4677,49 +5340,189 @@
                 const pid = b.getAttribute('data-del-prod');
                 state.snapshot.products = state.snapshot.products.filter((p) => p.id !== pid);
                 await saveSnapshotToCloudAndLocal();
+                if (state.fb) {
+                  try {
+                    await state.fb.fsMod.deleteDoc(state.fb.fsMod.doc(state.fb.db, 'products', pid));
+                  } catch {}
+                }
+                showToast('Product deleted!');
                 renderAdminDashboard();
               });
             });
+
+            // Live discount % preview
+            const updateDiscBadge = () => {
+              const r = Number(document.getElementById('p-reg')?.value) || 0;
+              const s = Number(document.getElementById('p-sale')?.value) || 0;
+              const badge = document.getElementById('p-disc-preview');
+              if (badge) {
+                const pct = r > s && r > 0 ? Math.round(((r - s) / r) * 100) : 0;
+                badge.textContent = pct > 0 ? `-${pct}% ${state.lang === 'bn' ? 'ছাড়' : 'OFF'}` : (state.lang === 'bn' ? 'কোনো ছাড় নেই' : 'No Discount');
+              }
+            };
+            document.getElementById('p-reg')?.addEventListener('input', updateDiscBadge);
+            document.getElementById('p-sale')?.addEventListener('input', updateDiscBadge);
+
+            // Live YouTube validity check
+            document.getElementById('p-yt')?.addEventListener('input', (e) => {
+              const val = e.target.value.trim();
+              const badge = document.getElementById('p-yt-badge');
+              if (!badge) return;
+              if (!val) {
+                badge.style.color = 'var(--muted)';
+                badge.textContent = state.lang === 'bn' ? 'ঐচ্ছিক' : 'Optional';
+              } else if (getYoutubeEmbed(val)) {
+                badge.style.color = 'var(--success)';
+                badge.textContent = state.lang === 'bn' ? '✓ সঠিক ইউটিউব লিঙ্ক' : '✓ Valid YouTube URL';
+              } else {
+                badge.style.color = 'var(--warning)';
+                badge.textContent = state.lang === 'bn' ? '⚠ লিঙ্কটি যাচাই করুন' : '⚠ Check URL';
+              }
+            });
+
+            // Toggle Size Chips
+            document.querySelectorAll('[data-p-size-chip]').forEach((chip) => {
+              chip.addEventListener('click', () => {
+                syncDraftFromDom();
+                const sz = chip.getAttribute('data-p-size-chip');
+                const arr = state.productFormDraft.sizes || [];
+                if (arr.includes(sz)) state.productFormDraft.sizes = arr.filter((x) => x !== sz);
+                else state.productFormDraft.sizes = [...arr, sz];
+                renderAdminDashboard();
+              });
+            });
+
+            // Multi-file Gallery Upload (3-4+ photos at once)
+            const handleMultiGalleryFiles = async (fileList) => {
+              const files = Array.from(fileList || []).filter(
+                (f) =>
+                  !f.type ||
+                  f.type.startsWith('image/') ||
+                  /\.(jpe?g|png|webp|gif|bmp|avif|heic|heif)$/i.test(f.name || '')
+              );
+              if (files.length === 0) return;
+              syncDraftFromDom();
+              showToast(state.lang === 'bn' ? `${files.length}টি ছবি গ্যালারি থেকে প্রসেস হচ্ছে...` : `Processing ${files.length} gallery photos...`);
+              const dataUrls = await Promise.all(files.map((f) => compressGalleryFile(f).catch(() => '')));
+              const validUrls = dataUrls.filter(Boolean);
+              if (validUrls.length === 0) return;
+              const palette = ['#111827', '#C81E1E', '#1D4ED8', '#047857', '#7C3AED', '#D97706'];
+              const cur = state.productFormDraft.images || [];
+              const isOnlyDefaultPlaceholder =
+                !state.editingProductId &&
+                cur.length === 1 &&
+                cur[0].url === '/src/assets/images/product_jersey_pro_1796458590147.jpg';
+              const baseList = isOnlyDefaultPlaceholder ? [] : cur.slice();
+              validUrls.forEach((url, idx) => {
+                const n = baseList.length + 1;
+                baseList.push({
+                  url,
+                  colorName: `Color ${n}`,
+                  colorNameBn: `কালার ${n}`,
+                  colorHex: palette[(baseList.length + idx) % palette.length],
+                });
+              });
+              state.productFormDraft.images = baseList;
+              renderAdminDashboard();
+              showToast(state.lang === 'bn' ? `${validUrls.length}টি ছবি যুক্ত হয়েছে!` : `${validUrls.length} photos added!`);
+            };
+
+            document.getElementById('p-gallery-multi-input')?.addEventListener('change', (e) => {
+              const chosen = e.target.files;
+              handleMultiGalleryFiles(chosen);
+              e.target.value = '';
+            });
+            const dropzone = document.getElementById('p-gallery-dropzone');
+            if (dropzone) {
+              dropzone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                dropzone.style.borderColor = 'var(--accent)';
+              });
+              dropzone.addEventListener('dragleave', () => {
+                dropzone.style.borderColor = '#9ca3af';
+              });
+              dropzone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                dropzone.style.borderColor = '#9ca3af';
+                handleMultiGalleryFiles(e.dataTransfer?.files);
+              });
+            }
+
+            // Per-row Gallery Upload
+            document.querySelectorAll('[data-img-file]').forEach((inp) => {
+              inp.addEventListener('change', async (e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const idx = Number(inp.getAttribute('data-img-file'));
+                syncDraftFromDom();
+                const compressed = await compressGalleryFile(file).catch(() => '');
+                if (compressed && state.productFormDraft.images?.[idx]) {
+                  state.productFormDraft.images[idx].url = compressed;
+                  renderAdminDashboard();
+                  showToast(state.lang === 'bn' ? 'ছবি আপলোড হয়েছে!' : 'Photo uploaded!');
+                }
+              });
+            });
+
+            // Add / Delete Color Image rows
+            document.getElementById('p-add-img-row')?.addEventListener('click', () => {
+              syncDraftFromDom();
+              state.productFormDraft.images = [
+                ...(state.productFormDraft.images || []),
+                {
+                  url: '/src/assets/images/product_jersey_pro_1796458590147.jpg',
+                  colorName: 'New Color',
+                  colorNameBn: 'নতুন কালার',
+                  colorHex: '#C81E1E',
+                },
+              ];
+              renderAdminDashboard();
+            });
+            document.querySelectorAll('[data-img-del]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                syncDraftFromDom();
+                const idx = Number(btn.getAttribute('data-img-del'));
+                if ((state.productFormDraft.images || []).length > 1) {
+                  state.productFormDraft.images.splice(idx, 1);
+                  renderAdminDashboard();
+                }
+              });
+            });
+
             document.getElementById('adm-product-form').onsubmit = async (e) => {
               e.preventDefault();
-              const catId = document.getElementById('p-cat').value;
-              const cat = state.snapshot.categories.find((c) => c.id === catId);
-              const reg = Number(document.getElementById('p-reg').value) || 1000;
-              const sale = Number(document.getElementById('p-sale').value) || reg;
-              const imgLines = document
-                .getElementById('p-images-json')
-                .value.split('\n')
-                .map((l) => l.trim())
-                .filter(Boolean)
-                .map((l) => {
-                  const [url, colorName, colorHex] = l.split('|');
-                  return { url: (url || '').trim(), colorName: (colorName || 'Default').trim(), colorNameBn: (colorName || 'ডিফল্ট').trim(), colorHex: (colorHex || '#111827').trim() };
-                });
+              syncDraftFromDom();
+              const d = state.productFormDraft;
+              const cat = state.snapshot.categories.find((c) => c.id === d.categoryId);
+              const reg = Number(d.regularPrice) || 1000;
+              const sale = Number(d.salePrice) || reg;
+              const prodId = state.editingProductId || 'prod_' + Date.now();
+              const slugBase = (d.nameEn || 'product').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
               const prod = {
-                id: state.editingProductId || 'prod_' + Date.now(),
-                slug: 'prod-' + Date.now(),
-                nameBn: document.getElementById('p-name-bn').value.trim(),
-                nameEn: document.getElementById('p-name-en').value.trim(),
-                descBn: document.getElementById('p-desc-bn').value.trim(),
-                descEn: document.getElementById('p-desc-bn').value.trim(),
-                sku: document.getElementById('p-sku').value.trim(),
-                categoryId: catId,
+                id: prodId,
+                slug: slugBase + '-' + prodId.slice(-4),
+                nameBn: d.nameBn.trim(),
+                nameEn: d.nameEn.trim(),
+                descBn: d.descBn.trim(),
+                descEn: (d.descEn || d.descBn).trim(),
+                sku: d.sku.trim(),
+                categoryId: d.categoryId,
                 categoryNameBn: cat ? cat.nameBn : 'General',
                 categoryNameEn: cat ? cat.nameEn : 'General',
                 regularPrice: reg,
                 salePrice: sale,
-                wholesalePrice: Number(document.getElementById('p-ws').value) || 0,
-                minWholesaleQty: Number(document.getElementById('p-ws-min').value) || 5,
                 discountPercent: reg > sale ? Math.round(((reg - sale) / reg) * 100) : 0,
-                stock: Number(document.getElementById('p-stock').value) || 10,
-                sizes: document.getElementById('p-sizes').value.split(',').map((s) => s.trim()).filter(Boolean),
-                youtubeUrl: document.getElementById('p-yt').value.trim(),
-                sections: document.getElementById('p-sections').value.split(',').map((s) => s.trim()).filter(Boolean),
-                images: imgLines,
-                active: true,
+                stock: Number(d.stock) || 0,
+                lowStockThreshold: Number(d.lowStockThreshold) || 5,
+                sizes: d.sizes.length > 0 ? d.sizes : ['M', 'L', 'XL'],
+                youtubeUrl: d.youtubeUrl || '',
+                sections: d.sections.length > 0 ? d.sections : ['new_arrivals', 'featured'],
+                images: d.images && d.images.length > 0 ? d.images : [{ url: '/src/assets/images/product_jersey_pro_1796458590147.jpg', colorName: 'Default', colorNameBn: 'ডিফল্ট', colorHex: '#111827' }],
+                active: d.active !== false,
                 rating: 4.9,
                 reviewCount: 1,
+                updatedAt: new Date().toISOString(),
               };
 
               if (state.editingProductId) {
@@ -4729,8 +5532,18 @@
               } else {
                 state.snapshot.products.unshift(prod);
               }
+              state.productFormDraft = null;
               await saveSnapshotToCloudAndLocal();
-              showToast('Product saved!');
+              if (state.fb) {
+                try {
+                  await state.fb.fsMod.setDoc(
+                    state.fb.fsMod.doc(state.fb.db, 'products', prod.id),
+                    Object.assign({}, prod, { createdAt: state.fb.fsMod.serverTimestamp(), updatedAt: state.fb.fsMod.serverTimestamp() }),
+                    { merge: true }
+                  );
+                } catch {}
+              }
+              showToast(state.lang === 'bn' ? 'পণ্য সফলভাবে সেভ হয়েছে!' : 'Product saved successfully!');
               renderAdminDashboard();
             };
           }
@@ -4923,6 +5736,20 @@
           }
 
           if (tab === 'branding') {
+            if (!state.fbServerStatus && state.adminToken && window.location.protocol.startsWith('http')) {
+              fetch('/api/admin/facebook-config', {
+                headers: { Authorization: `Bearer ${state.adminToken}` },
+              })
+                .then((r) => (r.ok ? r.json() : null))
+                .then((d) => {
+                  if (d) {
+                    state.fbServerStatus = d;
+                    if (state.adminTab === 'branding') renderAdminDashboard();
+                  }
+                })
+                .catch(() => {});
+            }
+
             document.getElementById('adm-brand-form').onsubmit = async (e) => {
               e.preventDefault();
               state.snapshot.config.brandName = document.getElementById('br-name').value.trim();
@@ -4931,9 +5758,88 @@
               state.snapshot.config.accentColor = document.getElementById('br-acc').value;
               state.snapshot.config.announcementBn = document.getElementById('br-ann-bn').value.trim();
               state.snapshot.config.announcementEn = document.getElementById('br-ann-en').value.trim();
+              if (!state.snapshot.config.social) state.snapshot.config.social = {};
+              state.snapshot.config.social.whatsapp = document.getElementById('br-wa').value.trim();
+              state.snapshot.config.social.phone = document.getElementById('br-phone').value.trim();
+              state.snapshot.config.social.facebook = document.getElementById('br-fb').value.trim();
+              state.snapshot.config.social.youtube = document.getElementById('br-yt').value.trim();
+              state.snapshot.config.social.instagram = document.getElementById('br-ig').value.trim();
+              state.snapshot.config.social.tiktok = document.getElementById('br-tt').value.trim();
               await saveSnapshotToCloudAndLocal();
               applyBrandTheme();
-              showToast('Branding & Theme updated!');
+              showToast('Branding & Contacts updated!');
+            };
+
+            document.getElementById('adm-fb-autopost-form').onsubmit = async (e) => {
+              e.preventDefault();
+              const enabled = document.getElementById('fb-auto-enabled').checked;
+              const pageId = document.getElementById('fb-page-id').value.trim();
+              const pageAccessToken = document.getElementById('fb-page-token').value.trim();
+              const webhookUrl = document.getElementById('fb-webhook-url').value.trim();
+              const postTemplate = document.getElementById('fb-post-template').value.trim();
+
+              state.snapshot.config.facebookAutoPost = {
+                enabled,
+                webhookUrl,
+                templateBn: postTemplate,
+              };
+              await saveSnapshotToCloudAndLocal();
+
+              if (state.adminToken && window.location.protocol.startsWith('http')) {
+                try {
+                  const r = await fetch('/api/admin/facebook-config', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      Authorization: `Bearer ${state.adminToken}`,
+                    },
+                    body: JSON.stringify({
+                      autoPostOnPurchase: enabled,
+                      pageId,
+                      pageAccessToken,
+                      webhookUrl,
+                      postTemplate,
+                    }),
+                  });
+                  const d = await r.json().catch(() => ({}));
+                  if (r.ok) {
+                    state.fbServerStatus = {
+                      autoPostOnPurchase: enabled,
+                      pageId,
+                      hasToken: Boolean(d.hasToken),
+                      webhookUrl,
+                      postTemplate,
+                    };
+                  }
+                } catch {}
+              }
+              showToast('Facebook Auto-Post settings saved!');
+              renderAdminDashboard();
+            };
+
+            document.getElementById('fb-test-post-btn').onclick = async () => {
+              const testRes = await (async () => {
+                try {
+                  const r = await fetch('/api/integrations/facebook-post', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      test: true,
+                      orderId: 'CR7-TEST-101',
+                      productName: 'CR7 Elite Match Jersey',
+                      total: '৳1,290',
+                      district: 'Dhaka',
+                      webhookUrl: document.getElementById('fb-webhook-url').value.trim(),
+                      template: document.getElementById('fb-post-template').value.trim(),
+                    }),
+                  });
+                  return await r.json().catch(() => ({}));
+                } catch {
+                  return { ok: false, error: 'Network error' };
+                }
+              })();
+              if (testRes?.ok) showToast(`Test Facebook post sent (${testRes.mode || 'ok'})!`);
+              else showToast(testRes?.error || testRes?.reason || 'Configure Page ID + Token or Webhook URL first.');
             };
           }
 
@@ -4986,6 +5892,7 @@
         function openMobileDrawer() {
           const isBn = state.lang === 'bn';
           const dr = document.getElementById('mobile-drawer');
+          const { fbUrl, waUrl } = getSocialUrls();
           dr.innerHTML = `
             <div class="mobile-drawer-panel">
               <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -4998,6 +5905,8 @@
                 .join('')}
               <button type="button" class="btn-primary" id="mob-track-btn">🚚 ${isBn ? 'অর্ডার ট্র্যাক' : 'Track Order'}</button>
               <button type="button" class="btn-outline" id="mob-acc-btn">👤 ${isBn ? 'আমার অ্যাকাউন্ট' : 'My Account'}</button>
+              <a href="${escHtml(fbUrl)}" target="_blank" rel="noopener noreferrer" class="btn-fb">${getSocialSvg('facebook', 15)} ${isBn ? 'Facebook পেজ' : 'Facebook Page'}</a>
+              <a href="${escHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn-wa">${getSocialSvg('whatsapp', 15)} ${isBn ? 'WhatsApp চ্যাট / হোলসেল' : 'WhatsApp Chat'}</a>
             </div>
           `;
           dr.classList.remove('hidden');
@@ -5024,6 +5933,7 @@
           renderHeader();
           renderStorefront();
           renderFooter();
+          renderFloatingSocialDock();
         }
 
         function initApp() {

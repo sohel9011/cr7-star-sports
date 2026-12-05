@@ -13,6 +13,7 @@ const DATA_DIR = path.resolve(ROOT_DIR, 'data');
 const PUBLIC_DIR = path.resolve(ROOT_DIR, 'public');
 const CATALOG_FILE = path.resolve(PUBLIC_DIR, 'catalog.json');
 const ADMIN_AUTH_FILE = path.resolve(DATA_DIR, 'admin-auth.json');
+const FB_CONFIG_FILE = path.resolve(DATA_DIR, 'facebook-config.json');
 const FIREBASE_CONFIG_FILE = path.resolve(ROOT_DIR, 'firebase-applet-config.json');
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
@@ -102,6 +103,44 @@ function readAdminAuthRecord(): AdminAuthRecord | null {
 
 function writeAdminAuthRecord(record: AdminAuthRecord): void {
   fs.writeFileSync(ADMIN_AUTH_FILE, JSON.stringify(record, null, 2), 'utf-8');
+}
+
+interface FacebookConfigRecord {
+  autoPostOnPurchase: boolean;
+  pageId: string;
+  pageAccessToken: string;
+  webhookUrl: string;
+  postTemplate: string;
+  updatedAt: string;
+}
+
+function readFacebookConfig(): FacebookConfigRecord {
+  const defaults: FacebookConfigRecord = {
+    autoPostOnPurchase: false,
+    pageId: process.env.FB_PAGE_ID || '',
+    pageAccessToken: process.env.FB_PAGE_ACCESS_TOKEN || '',
+    webhookUrl: '',
+    postTemplate: '🔥 নতুন অর্ডার সম্পন্ন হয়েছে CR7 STAR SPORTS-এ!\nপণ্য: {product}\nমূল্য: {total}\nজেলা: {district}\nঅর্ডার করতে ভিজিট করুন 👇',
+    updatedAt: new Date().toISOString(),
+  };
+  try {
+    if (fs.existsSync(FB_CONFIG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(FB_CONFIG_FILE, 'utf-8')) as Partial<FacebookConfigRecord>;
+      return {
+        ...defaults,
+        ...parsed,
+        pageId: parsed.pageId || defaults.pageId,
+        pageAccessToken: parsed.pageAccessToken || defaults.pageAccessToken,
+      };
+    }
+  } catch {
+    // ignore corrupt fb config
+  }
+  return defaults;
+}
+
+function writeFacebookConfig(record: FacebookConfigRecord): void {
+  fs.writeFileSync(FB_CONFIG_FILE, JSON.stringify(record, null, 2), 'utf-8');
 }
 
 function signAdminToken(subject: string, method: 'passcode' | 'google'): string {
@@ -515,6 +554,119 @@ async function startServer() {
     } catch (err) {
       console.error('Auto-dispatch error:', err);
       res.status(502).json({ error: 'Auto-dispatch failed.' });
+    }
+  });
+
+  // Admin: Get & Save Facebook Auto-Post Config (token never returned to client)
+  app.get('/api/admin/facebook-config', requireAdminAuth, (_req, res) => {
+    const cfg = readFacebookConfig();
+    res.json({
+      autoPostOnPurchase: cfg.autoPostOnPurchase,
+      pageId: cfg.pageId,
+      hasToken: Boolean(cfg.pageAccessToken),
+      webhookUrl: cfg.webhookUrl,
+      postTemplate: cfg.postTemplate,
+    });
+  });
+
+  app.post('/api/admin/facebook-config', requireAdminAuth, (req, res) => {
+    const existing = readFacebookConfig();
+    const body = req.body || {};
+    const next: FacebookConfigRecord = {
+      autoPostOnPurchase: Boolean(body.autoPostOnPurchase),
+      pageId: typeof body.pageId === 'string' ? body.pageId.trim().slice(0, 120) : existing.pageId,
+      pageAccessToken:
+        typeof body.pageAccessToken === 'string' && body.pageAccessToken.trim()
+          ? body.pageAccessToken.trim()
+          : existing.pageAccessToken,
+      webhookUrl: typeof body.webhookUrl === 'string' ? body.webhookUrl.trim().slice(0, 400) : existing.webhookUrl,
+      postTemplate:
+        typeof body.postTemplate === 'string' && body.postTemplate.trim()
+          ? body.postTemplate.trim().slice(0, 800)
+          : existing.postTemplate,
+      updatedAt: new Date().toISOString(),
+    };
+    writeFacebookConfig(next);
+    res.json({ ok: true, hasToken: Boolean(next.pageAccessToken) });
+  });
+
+  // Triggered on checkout (or Admin test) to auto-post purchase to Facebook Page via Meta Graph API or Webhook
+  app.post('/api/integrations/facebook-post', async (req, res) => {
+    try {
+      const fbCfg = readFacebookConfig();
+      const body = req.body || {};
+      const isTest = Boolean(body.test);
+      const enabled =
+        isTest ||
+        fbCfg.autoPostOnPurchase ||
+        Boolean((ramCatalogCache?.config as { facebookAutoPost?: { enabled?: boolean } } | null)?.facebookAutoPost?.enabled);
+
+      if (!enabled) {
+        res.json({ ok: true, skipped: true, reason: 'Facebook auto-post is disabled.' });
+        return;
+      }
+
+      const productName = String(body.productName || 'CR7 STAR SPORTS Product').slice(0, 180);
+      const total = String(body.total || '৳990').slice(0, 40);
+      const district = String(body.district || 'Dhaka').slice(0, 60);
+      const orderId = String(body.orderId || 'CR7-ORDER').slice(0, 40);
+      const storeUrl = String(body.storeUrl || process.env.APP_URL || 'https://sohel9011.github.io/cr7-star-sports/').slice(0, 300);
+      const template = String(body.template || fbCfg.postTemplate);
+      const message = template
+        .replace(/\{product\}/g, productName)
+        .replace(/\{total\}/g, total)
+        .replace(/\{district\}/g, district)
+        .replace(/\{orderId\}/g, orderId);
+
+      // Priority 1: Direct Meta Graph API (/PAGE_ID/feed)
+      if (fbCfg.pageId && fbCfg.pageAccessToken) {
+        const graphRes = await fetch(`https://graph.facebook.com/v21.0/${encodeURIComponent(fbCfg.pageId)}/feed`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message,
+            link: storeUrl,
+            access_token: fbCfg.pageAccessToken,
+          }),
+        });
+        const graphData = (await graphRes.json().catch(() => ({}))) as { id?: string; error?: { message?: string } };
+        if (!graphRes.ok) {
+          res.status(502).json({ ok: false, mode: 'graph_api', error: graphData.error?.message || 'Facebook Graph API rejected post.' });
+          return;
+        }
+        res.json({ ok: true, mode: 'graph_api', postId: graphData.id || '' });
+        return;
+      }
+
+      // Priority 2: Webhook / Cloudflare Worker / Make.com bridge
+      const webhookUrl = String(body.webhookUrl || fbCfg.webhookUrl || '').trim();
+      if (webhookUrl && /^https:\/\//i.test(webhookUrl)) {
+        const whRes = await fetch(webhookUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            event: 'order_purchased',
+            orderId,
+            productName,
+            total,
+            district,
+            storeUrl,
+            message,
+            timestamp: new Date().toISOString(),
+          }),
+        });
+        res.status(whRes.ok ? 200 : 502).json({ ok: whRes.ok, mode: 'webhook' });
+        return;
+      }
+
+      res.json({
+        ok: false,
+        skipped: true,
+        reason: 'Missing Facebook Page ID / Access Token or Webhook URL.',
+      });
+    } catch (err) {
+      console.error('Facebook auto-post error:', err);
+      res.status(502).json({ error: 'Facebook auto-post failed.' });
     }
   });
 
