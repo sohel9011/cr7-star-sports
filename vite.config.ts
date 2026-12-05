@@ -26,6 +26,26 @@ export default defineConfig(() => {
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
             fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
           }
+
+          // Sync single-bundle JS & CSS to /standalone so root index.html renders immediately on static hosts / raw GitHub Pages
+          const distBundleDir = path.resolve(distDir, 'assets');
+          const standaloneDir = path.resolve(__dirname, 'standalone');
+          if (fs.existsSync(distBundleDir)) {
+            const files = fs.readdirSync(distBundleDir, {withFileTypes: true});
+            const jsFile = files.find((f) => f.isFile() && f.name.endsWith('.js'));
+            const cssFile = files.find((f) => f.isFile() && f.name.endsWith('.css'));
+            if (jsFile && cssFile) {
+              fs.mkdirSync(standaloneDir, {recursive: true});
+              fs.copyFileSync(
+                path.resolve(distBundleDir, jsFile.name),
+                path.resolve(standaloneDir, 'app.js')
+              );
+              fs.copyFileSync(
+                path.resolve(distBundleDir, cssFile.name),
+                path.resolve(standaloneDir, 'app.css')
+              );
+            }
+          }
         },
       },
     ],

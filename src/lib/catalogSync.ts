@@ -69,9 +69,12 @@ export async function loadZeroReadCatalog(onBackgroundUpdate?: (snap: CatalogSna
   const local = readLocalCatalogCache();
   let current: CatalogSnapshot = local || getDefaultSnapshot();
 
-  // Layer 2: Fetch static ./catalog.json (RAM/Disk cached on server or CDN)
+  // Layer 2: Fetch static ./catalog.json (or ./public/catalog.json on raw repo root)
   try {
-    const res = await fetch('./catalog.json', { cache: 'no-cache' });
+    let res = await fetch('./catalog.json', { cache: 'no-cache' });
+    if (!res.ok) {
+      res = await fetch('./public/catalog.json', { cache: 'no-cache' });
+    }
     if (res.ok) {
       const staticJson = (await res.json()) as Partial<CatalogSnapshot>;
       if (staticJson && Array.isArray(staticJson.products) && staticJson.products.length > 0 && staticJson.config) {
