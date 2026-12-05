@@ -58,6 +58,8 @@
       html {
         scroll-behavior: smooth;
         -webkit-text-size-adjust: 100%;
+        max-width: 100%;
+        overflow-x: hidden;
       }
 
       body {
@@ -66,6 +68,7 @@
         color: var(--ink);
         line-height: 1.55;
         -webkit-font-smoothing: antialiased;
+        max-width: 100%;
         overflow-x: hidden;
       }
 
@@ -105,7 +108,13 @@
         width: 100%;
         max-width: 1320px;
         margin: 0 auto;
-        padding: 0 16px;
+        padding: 0 12px;
+      }
+
+      @media (min-width: 640px) {
+        .container {
+          padding: 0 18px;
+        }
       }
 
       @media (min-width: 768px) {
@@ -139,11 +148,21 @@
         z-index: 45;
       }
 
+      @media (max-width: 639px) {
+        .announcement-bar {
+          font-size: 11px;
+          padding: 6px 12px;
+          line-height: 1.35;
+        }
+      }
+
       /* Sticky Header */
       .site-header {
         position: sticky;
         top: 0;
         z-index: 40;
+        width: 100%;
+        max-width: 100%;
         background: rgba(255, 255, 255, 0.94);
         backdrop-filter: blur(12px);
         border-bottom: 1px solid var(--border);
@@ -161,6 +180,8 @@
         display: flex;
         align-items: center;
         gap: 12px;
+        min-width: 0;
+        flex: 1;
       }
 
       .icon-btn {
@@ -204,11 +225,19 @@
         display: inline-flex;
         align-items: center;
         gap: 10px;
+        min-width: 0;
+        max-width: 100%;
+      }
+
+      .brand-link > div {
+        min-width: 0;
+        overflow: hidden;
       }
 
       .brand-logo {
         width: 40px;
         height: 40px;
+        flex-shrink: 0;
         object-fit: contain;
         border-radius: 8px;
         background: #ffffff;
@@ -217,19 +246,26 @@
       }
 
       .brand-title {
+        display: block;
         font-family: var(--font-en);
         font-weight: 800;
         font-size: 17px;
         letter-spacing: -0.02em;
-        line-height: 1.1;
+        line-height: 1.15;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .brand-sub {
         font-size: 10px;
         color: var(--muted);
-        letter-spacing: 0.12em;
+        letter-spacing: 0.08em;
         text-transform: uppercase;
         display: block;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
 
       .desktop-nav {
@@ -265,6 +301,7 @@
         display: flex;
         align-items: center;
         gap: 8px;
+        flex-shrink: 0;
       }
 
       .lang-toggle {
@@ -275,6 +312,7 @@
         overflow: hidden;
         background: var(--surface-alt);
         height: 36px;
+        flex-shrink: 0;
       }
 
       .lang-toggle button {
@@ -289,6 +327,58 @@
       .lang-toggle button.active {
         background: var(--primary);
         color: #ffffff;
+      }
+
+      @media (max-width: 767px) {
+        .header-inner {
+          height: 58px;
+          gap: 8px;
+        }
+        .header-left {
+          gap: 8px;
+        }
+        .brand-link {
+          gap: 8px;
+        }
+        .brand-logo {
+          width: 32px;
+          height: 32px;
+        }
+        .brand-title {
+          font-size: 14px;
+        }
+        .brand-sub {
+          display: none;
+        }
+      }
+
+      @media (max-width: 639px) {
+        .header-actions {
+          gap: 5px;
+        }
+        .site-header .icon-btn {
+          width: 34px;
+          height: 34px;
+          border-radius: 9px;
+          font-size: 14px;
+        }
+        .lang-toggle {
+          height: 34px;
+          border-radius: 9px;
+        }
+        .lang-toggle button {
+          padding: 0 7px;
+          font-size: 11px;
+        }
+      }
+
+      @media (max-width: 479px) {
+        #btn-open-wishlist {
+          display: none;
+        }
+        .brand-title {
+          font-size: 13px;
+        }
       }
 
       .header-track-btn {
@@ -388,13 +478,6 @@
         max-height: 520px;
       }
 
-      @media (max-width: 639px) {
-        .hero-slider {
-          aspect-ratio: 4 / 5;
-          min-height: 380px;
-        }
-      }
-
       .hero-slide {
         position: absolute;
         inset: 0;
@@ -451,9 +534,9 @@
       }
 
       .hero-title {
-        font-size: clamp(24px, 4vw, 44px);
+        font-size: clamp(22px, 4vw, 44px);
         font-weight: 800;
-        line-height: 1.15;
+        line-height: 1.16;
         margin-bottom: 12px;
       }
 
@@ -468,6 +551,62 @@
         display: flex;
         flex-wrap: wrap;
         gap: 10px;
+      }
+
+      @media (max-width: 639px) {
+        .hero-section {
+          margin-top: 10px;
+        }
+        .hero-slider {
+          aspect-ratio: auto;
+          min-height: 390px;
+          max-height: none;
+          border-radius: 16px;
+        }
+        .hero-slide.active {
+          position: relative;
+          min-height: 390px;
+        }
+        .hero-slide img {
+          position: absolute;
+          inset: 0;
+        }
+        .hero-scrim {
+          background: linear-gradient(180deg, rgba(17, 24, 39, 0.36) 0%, rgba(17, 24, 39, 0.74) 45%, rgba(17, 24, 39, 0.92) 100%);
+        }
+        .hero-content {
+          position: relative;
+          min-height: 390px;
+          justify-content: flex-end;
+          padding: 20px 16px 42px;
+        }
+        .hero-kicker {
+          font-size: 10px;
+          padding: 3px 8px;
+          margin-bottom: 8px;
+        }
+        .hero-title {
+          font-size: 22px;
+          margin-bottom: 8px;
+        }
+        .hero-sub {
+          font-size: 13px;
+          line-height: 1.45;
+          margin-bottom: 14px;
+        }
+        .hero-cta-row {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 8px;
+          width: 100%;
+        }
+        .hero-cta-row > * {
+          width: 100%;
+          padding: 9px 8px;
+          font-size: 12px;
+          justify-content: center;
+          white-space: nowrap;
+        }
       }
 
       .btn-primary {
@@ -610,6 +749,7 @@
         display: flex;
         align-items: flex-end;
         justify-content: space-between;
+        flex-wrap: wrap;
         gap: 12px;
         margin-bottom: 18px;
       }
@@ -624,6 +764,24 @@
         font-size: 13px;
         color: var(--muted);
         margin-top: 2px;
+      }
+
+      @media (max-width: 639px) {
+        .hero-dots {
+          bottom: 12px;
+          left: 16px;
+          right: auto;
+        }
+        .store-section {
+          margin-top: 28px;
+        }
+        .section-head {
+          align-items: center;
+          margin-bottom: 14px;
+        }
+        .section-title {
+          font-size: 18px;
+        }
       }
 
       /* Categories Grid */
@@ -847,8 +1005,19 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 4px;
         font-size: 11px;
         color: var(--muted);
+      }
+
+      .product-cat-row > span:first-child {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .product-cat-row > span:last-child {
+        flex-shrink: 0;
       }
 
       .product-title {
@@ -865,6 +1034,7 @@
       .swatch-preview-row {
         display: flex;
         align-items: center;
+        flex-wrap: wrap;
         gap: 5px;
         margin-top: 2px;
       }
@@ -959,10 +1129,41 @@
         font-size: 12px;
         font-weight: 700;
         text-align: center;
+        white-space: nowrap;
       }
 
       .btn-order-now:hover {
         opacity: 0.92;
+      }
+
+      @media (max-width: 479px) {
+        .product-grid {
+          gap: 10px;
+        }
+        .product-body {
+          padding: 10px;
+          gap: 5px;
+        }
+        .product-title {
+          font-size: 13px;
+          line-height: 1.3;
+        }
+        .price-sale {
+          font-size: 14.5px;
+        }
+        .card-btn-row {
+          gap: 5px;
+        }
+        .btn-quick-bag,
+        .btn-order-now {
+          padding: 7px 6px;
+          font-size: 11px;
+        }
+        .card-float-btn {
+          width: 28px;
+          height: 28px;
+          font-size: 12px;
+        }
       }
 
       /* Image placeholder fallback */
@@ -1056,6 +1257,7 @@
         display: flex;
         flex-direction: column;
         gap: 18px;
+        max-width: 100%;
       }
 
       @media (min-width: 768px) {
@@ -1076,6 +1278,7 @@
 
       .newsletter-form input {
         flex: 1;
+        min-width: 0;
         padding: 11px 14px;
         border-radius: 10px;
         border: 1px solid rgba(255, 255, 255, 0.2);
@@ -1088,12 +1291,38 @@
         color: rgba(255, 255, 255, 0.65);
       }
 
+      @media (max-width: 639px) {
+        .newsletter-box {
+          padding: 20px 16px;
+          border-radius: 16px;
+          gap: 14px;
+        }
+        .newsletter-box h2 {
+          font-size: 18px !important;
+          line-height: 1.3;
+        }
+        .newsletter-form {
+          max-width: 100%;
+        }
+      }
+
+      @media (max-width: 479px) {
+        .newsletter-form {
+          flex-direction: column;
+        }
+        .newsletter-form button {
+          width: 100%;
+        }
+      }
+
       /* Footer */
       .site-footer {
         margin-top: 64px;
         background: #0f172a;
         color: #e5e7eb;
         padding: 48px 0 28px;
+        width: 100%;
+        max-width: 100%;
       }
 
       .footer-grid {
@@ -1124,6 +1353,10 @@
         color: #9ca3af;
       }
 
+      .footer-list li {
+        overflow-wrap: anywhere;
+      }
+
       .footer-list button,
       .footer-list a {
         text-align: left;
@@ -1146,6 +1379,21 @@
         gap: 12px;
         font-size: 12px;
         color: #9ca3af;
+      }
+
+      @media (max-width: 639px) {
+        .site-footer {
+          margin-top: 40px;
+          padding: 36px 0 24px;
+        }
+        .footer-grid {
+          gap: 22px;
+        }
+        .footer-bottom {
+          margin-top: 24px;
+          flex-direction: column;
+          align-items: flex-start;
+        }
       }
 
       /* Generic Modal Overlay */
@@ -1197,6 +1445,22 @@
 
       .modal-body {
         padding: 20px;
+      }
+
+      @media (max-width: 639px) {
+        .modal-backdrop {
+          padding: 8px;
+        }
+        .modal-card {
+          border-radius: 16px;
+          max-height: 92dvh;
+        }
+        .modal-header {
+          padding: 12px 14px;
+        }
+        .modal-body {
+          padding: 14px;
+        }
       }
 
       /* PDP Layout */
@@ -1550,18 +1814,34 @@
       }
 
       @media (max-width: 640px) {
+        .compare-bar {
+          width: calc(100vw - 24px);
+          max-width: 420px;
+          padding: 9px 12px;
+          gap: 8px;
+          font-size: 12px;
+          justify-content: space-between;
+          bottom: 12px;
+        }
         .floating-social-dock {
-          bottom: 16px;
-          right: 14px;
+          bottom: 14px;
+          right: 12px;
+          gap: 8px;
         }
         .floating-social-btn span.dock-label {
           display: none;
         }
         .floating-social-btn {
-          width: 46px;
-          height: 46px;
+          width: 42px;
+          height: 42px;
           padding: 0;
           justify-content: center;
+        }
+        .toast-container {
+          right: 12px;
+          left: 12px;
+          max-width: none;
+          bottom: 120px;
         }
       }
 
@@ -2835,7 +3115,7 @@
 
                 <div class="admin-card" style="margin-top:20px;">
                   <h3 style="font-size:16px;font-weight:700;margin-bottom:12px;">${isBn ? 'আপনার রিভিউ লিখুন' : 'Write a Product Review'}</h3>
-                  <form id="home-review-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;">
+                  <form id="home-review-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:10px;">
                     <select id="home-rev-product" class="input-control" required>
                       ${allProducts.map((p) => `<option value="${escHtml(p.id)}">${escHtml(isBn ? p.nameBn : p.nameEn)}</option>`).join('')}
                     </select>
@@ -3331,7 +3611,7 @@
                     : ''
                 }
 
-                <div style="margin-top:24px;border-top:1px solid var(--border);padding-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+                <div style="margin-top:24px;border-top:1px solid var(--border);padding-top:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px;">
                   <div>
                     <h3 style="font-size:15px;font-weight:700;margin-bottom:10px;">★ ${isBn ? 'কাস্টমার রিভিউ' : 'Customer Reviews'} (${state.pdpAllReviews.length})</h3>
                     <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;">
@@ -3730,7 +4010,7 @@
                 <h2 style="font-size:18px;font-weight:800;">🧾 ${isBn ? 'চেকআউট ও ডেলিভারি তথ্য' : 'Checkout & Delivery Details'}</h2>
                 <button type="button" class="icon-btn" id="chk-close-btn">✕</button>
               </div>
-              <form id="checkout-form" class="modal-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px;">
+              <form id="checkout-form" class="modal-body" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;">
                 <div>
                   ${
                     state.savedAddresses.length > 0
@@ -4246,7 +4526,7 @@
                         </div>
                         <button type="button" id="acc-signout" class="btn-outline">${isBn ? 'লগআউট' : 'Sign Out'}</button>
                       </div>
-                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
+                      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;">
                         <div class="admin-card">
                           <h3 style="font-size:15px;font-weight:700;margin-bottom:10px;">📍 ${isBn ? 'সেভ করা ঠিকানা' : 'Saved Addresses'}</h3>
                           ${state.savedAddresses
@@ -5904,12 +6184,16 @@
                 .map((c) => `<button type="button" class="btn-outline" data-mob-cat="${escHtml(c.id)}">${escHtml(isBn ? c.nameBn : c.nameEn)}</button>`)
                 .join('')}
               <button type="button" class="btn-primary" id="mob-track-btn">🚚 ${isBn ? 'অর্ডার ট্র্যাক' : 'Track Order'}</button>
+              <button type="button" class="btn-outline" id="mob-wishlist-btn">❤️ ${isBn ? 'উইশলিস্ট' : 'Wishlist'} (${state.wishlist.length})</button>
               <button type="button" class="btn-outline" id="mob-acc-btn">👤 ${isBn ? 'আমার অ্যাকাউন্ট' : 'My Account'}</button>
               <a href="${escHtml(fbUrl)}" target="_blank" rel="noopener noreferrer" class="btn-fb">${getSocialSvg('facebook', 15)} ${isBn ? 'Facebook পেজ' : 'Facebook Page'}</a>
               <a href="${escHtml(waUrl)}" target="_blank" rel="noopener noreferrer" class="btn-wa">${getSocialSvg('whatsapp', 15)} ${isBn ? 'WhatsApp চ্যাট / হোলসেল' : 'WhatsApp Chat'}</a>
             </div>
           `;
           dr.classList.remove('hidden');
+          dr.onclick = (e) => {
+            if (e.target === dr) dr.classList.add('hidden');
+          };
           document.getElementById('mob-close').onclick = () => dr.classList.add('hidden');
           document.querySelectorAll('[data-mob-cat]').forEach((b) => {
             b.addEventListener('click', () => {
@@ -5921,6 +6205,10 @@
           document.getElementById('mob-track-btn').onclick = () => {
             dr.classList.add('hidden');
             openTrackModal();
+          };
+          document.getElementById('mob-wishlist-btn').onclick = () => {
+            dr.classList.add('hidden');
+            document.getElementById('btn-open-wishlist').click();
           };
           document.getElementById('mob-acc-btn').onclick = () => {
             dr.classList.add('hidden');
