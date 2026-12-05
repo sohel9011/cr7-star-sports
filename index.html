@@ -2642,6 +2642,7 @@
           encodeURIComponent(
             '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 80"><rect width="180" height="80" rx="10" fill="#ffffff"/><text x="14" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="38" fill="#111827">CR</text><text x="86" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="40" fill="#dc2626">7</text><text x="14" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#111827">Star </text><text x="64" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#dc2626">Sports</text></svg>'
           );
+        window.SAFE_CR7_LOGO_DATA = SAFE_CR7_LOGO_DATA;
 
         function renderGoogleAuthErrorHtml(err, isBn) {
           const code = String(err?.code || '');
@@ -4250,7 +4251,7 @@
               <div class="footer-grid">
                 <div>
                   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src=SAFE_CR7_LOGO_DATA;" style="width:54px;height:36px;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
+                    <img id="footer-secret-logo" src="${escHtml(SAFE_CR7_LOGO_DATA)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:54px;min-width:54px;height:36px;flex-shrink:0;display:block;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
                     <div>
                       <div style="font-weight:800;font-size:16px;color:#fff;">${escHtml(cfg.brandName)}</div>
                       <div style="font-size:11px;color:#9ca3af;">${isBn ? 'আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার' : 'Modern Fashion & Sportswear'}</div>
@@ -4307,13 +4308,29 @@
             </div>
           `;
 
-          document.getElementById('footer-secret-logo').addEventListener('click', () => {
-            state.footerLogoClicks += 1;
-            if (state.footerLogoClicks >= 5) {
-              state.footerLogoClicks = 0;
-              openAdminLoginModal();
-            }
-          });
+          const footerLogoEl = document.getElementById('footer-secret-logo');
+          if (footerLogoEl) {
+            const localLogo = resolveImgSrc('/assets/cr7-logo.png');
+            const targetLogo = resolveImgSrc(cfg.logoUrl) || localLogo || SAFE_CR7_LOGO_DATA;
+            let triedLocalFallback = targetLogo === localLogo;
+            footerLogoEl.onerror = () => {
+              if (!triedLocalFallback && localLogo) {
+                triedLocalFallback = true;
+                footerLogoEl.src = localLogo;
+              } else {
+                footerLogoEl.onerror = null;
+                footerLogoEl.src = SAFE_CR7_LOGO_DATA;
+              }
+            };
+            footerLogoEl.src = targetLogo;
+            footerLogoEl.addEventListener('click', () => {
+              state.footerLogoClicks += 1;
+              if (state.footerLogoClicks >= 5) {
+                state.footerLogoClicks = 0;
+                openAdminLoginModal();
+              }
+            });
+          }
           document.querySelectorAll('[data-footer-cat]').forEach((btn) => {
             btn.addEventListener('click', () => {
               state.selectedCategory = btn.getAttribute('data-footer-cat');
