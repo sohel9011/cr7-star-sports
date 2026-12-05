@@ -287,12 +287,16 @@ function toPublicOrderTracking(o: StoredOrderRecord) {
   };
 }
 
+const ADMIN_SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7; // 7 days
+const ADMIN_SESSION_TTL_SEC = 60 * 60 * 24 * 7;
+const ADMIN_COOKIE_NAME = 'cr7_admin_session';
+
 function signAdminToken(subject: string, method: 'passcode' | 'google'): string {
   const payload = {
     sub: subject,
     role: 'admin',
     method,
-    exp: Date.now() + 1000 * 60 * 60 * 12, // 12h
+    exp: Date.now() + ADMIN_SESSION_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
   const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
@@ -325,20 +329,100 @@ function verifyAdminToken(token: string): { sub: string; method: string } | null
   }
 }
 
+function parseCookies(cookieHeader: string | undefined): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!cookieHeader) return out;
+  for (const part of cookieHeader.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    if (!k) continue;
+    try {
+      out[k] = decodeURIComponent(v);
+    } catch {
+      out[k] = v;
+    }
+  }
+  return out;
+}
+
+function isHttpsRequest(req: Request): boolean {
+  const xfProto = String(req.headers['x-forwarded-proto'] || '').toLowerCase();
+  return req.secure || xfProto.includes('https');
+}
+
+function setAdminSessionCookie(req: Request, res: Response, token: string): void {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'Path=/',
+    `Max-Age=${ADMIN_SESSION_TTL_SEC}`,
+    'HttpOnly',
+  ];
+  if (isHttpsRequest(req)) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function clearAdminSessionCookie(req: Request, res: Response): void {
+  const parts = [
+    `${ADMIN_COOKIE_NAME}=`,
+    'Path=/',
+    'Max-Age=0',
+    'HttpOnly',
+  ];
+  if (isHttpsRequest(req)) {
+    parts.push('Secure', 'SameSite=None', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function isSameOriginOrCustomHeader(req: Request): boolean {
+  if (req.headers['x-requested-with'] === 'CR7Admin') return true;
+  const hostHeader = String(req.headers['x-forwarded-host'] || req.headers.host || '').split(',')[0].trim().toLowerCase();
+  if (!hostHeader) return false;
+  const origin = String(req.headers.origin || '').trim();
+  if (origin) {
+    try {
+      return new URL(origin).host.toLowerCase() === hostHeader;
+    } catch {
+      return false;
+    }
+  }
+  const referer = String(req.headers.referer || '').trim();
+  if (referer) {
+    try {
+      return new URL(referer).host.toLowerCase() === hostHeader;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 function requireAdminAuth(req: Request, res: Response, next: NextFunction): void {
   const authHeader = req.headers.authorization || '';
-  if (!authHeader.startsWith('Bearer ')) {
-    res.status(401).json({ error: 'Admin authorization token required' });
-    return;
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const verified = verifyAdminToken(token);
+    if (verified) {
+      (req as Request & { adminUser?: { sub: string; method: string } }).adminUser = verified;
+      next();
+      return;
+    }
   }
-  const token = authHeader.slice(7).trim();
-  const verified = verifyAdminToken(token);
-  if (!verified) {
-    res.status(401).json({ error: 'Invalid or expired admin session' });
-    return;
+  const cookies = parseCookies(req.headers.cookie);
+  const cookieToken = cookies[ADMIN_COOKIE_NAME];
+  if (cookieToken && isSameOriginOrCustomHeader(req)) {
+    const verified = verifyAdminToken(cookieToken);
+    if (verified) {
+      (req as Request & { adminUser?: { sub: string; method: string } }).adminUser = verified;
+      next();
+      return;
+    }
   }
-  (req as Request & { adminUser?: { sub: string; method: string } }).adminUser = verified;
-  next();
+  res.status(401).json({ error: 'Admin authorization token required' });
 }
 
 function isSafeExternalHttpsUrl(rawUrl: string): boolean {
@@ -518,6 +602,37 @@ async function startServer() {
     });
   });
 
+  // Restore persistent admin session via HttpOnly cookie
+  app.get('/api/admin/session', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const cookies = parseCookies(req.headers.cookie);
+    const cookieToken = cookies[ADMIN_COOKIE_NAME];
+    if (!cookieToken || !isSameOriginOrCustomHeader(req)) {
+      res.json({ authenticated: false });
+      return;
+    }
+    const verified = verifyAdminToken(cookieToken);
+    if (!verified) {
+      clearAdminSessionCookie(req, res);
+      res.json({ authenticated: false });
+      return;
+    }
+    const method = verified.method === 'google' ? 'google' : 'passcode';
+    const freshToken = signAdminToken(verified.sub, method);
+    setAdminSessionCookie(req, res, freshToken);
+    res.json({ authenticated: true, token: freshToken, sub: verified.sub, method });
+  });
+
+  // Explicit admin logout
+  app.post('/api/admin/logout', (req, res) => {
+    if (!isSameOriginOrCustomHeader(req)) {
+      res.status(403).json({ error: 'Cross-origin logout blocked.' });
+      return;
+    }
+    clearAdminSessionCookie(req, res);
+    res.json({ ok: true });
+  });
+
   // First-run atomic passcode claim (only when env ADMIN_PASSCODE is empty and no hash stored yet)
   app.post('/api/admin/claim-passcode', adminAuthLimiter, (req, res) => {
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
@@ -537,6 +652,7 @@ async function startServer() {
     const { salt, hash } = hashPasscode(passcode);
     writeAdminAuthRecord({ salt, hash, updatedAt: new Date().toISOString() });
     const token = signAdminToken('passcode-admin', 'passcode');
+    setAdminSessionCookie(req, res, token);
     res.json({ ok: true, token });
   });
 
@@ -555,7 +671,9 @@ async function startServer() {
         res.status(401).json({ error: 'Invalid admin passcode.' });
         return;
       }
-      res.json({ ok: true, token: signAdminToken('env-admin', 'passcode') });
+      const token = signAdminToken('env-admin', 'passcode');
+      setAdminSessionCookie(req, res, token);
+      res.json({ ok: true, token });
       return;
     }
 
@@ -568,7 +686,9 @@ async function startServer() {
       res.status(401).json({ error: 'Invalid admin passcode.' });
       return;
     }
-    res.json({ ok: true, token: signAdminToken('claimed-admin', 'passcode') });
+    const token = signAdminToken('claimed-admin', 'passcode');
+    setAdminSessionCookie(req, res, token);
+    res.json({ ok: true, token });
   });
 
   // Change claimed passcode (requires current authenticated admin token)
@@ -656,7 +776,9 @@ async function startServer() {
         res.status(403).json({ error: 'User is not authorized as an admin.' });
         return;
       }
-      res.json({ ok: true, token: signAdminToken(user.email, 'google'), email: user.email });
+      const token = signAdminToken(user.email, 'google');
+      setAdminSessionCookie(req, res, token);
+      res.json({ ok: true, token, email: user.email });
     } catch (err) {
       console.error('Google admin session verification failed:', err);
       res.status(500).json({ error: 'Failed to verify Google admin session.' });

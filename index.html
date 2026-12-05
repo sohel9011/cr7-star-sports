@@ -14,10 +14,10 @@
       content="বাংলাদেশের আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার ব্র্যান্ড CR7 STAR SPORTS-এর অফিশিয়াল অনলাইন স্টোর।"
     />
     <meta property="og:type" content="website" />
-    <meta property="og:image" content="./assets/cr7-logo.png" />
+    <meta property="og:image" content="https://i.imgur.com/bpE9uJe.png" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:image" content="./assets/cr7-logo.png" />
-    <link rel="icon" id="site-favicon" type="image/png" href="./assets/cr7-logo.png" />
+    <meta name="twitter:image" content="https://i.imgur.com/bpE9uJe.png" />
+    <link rel="icon" id="site-favicon" type="image/png" href="https://i.imgur.com/bpE9uJe.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -2055,7 +2055,7 @@
             ☰
           </button>
           <a href="#top" id="header-brand-link" class="brand-link">
-            <img id="header-logo" class="brand-logo" src="./assets/cr7-logo.png" alt="CR7 STAR SPORTS" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='./assets/cr7-logo.png';" />
+            <img id="header-logo" class="brand-logo" src="https://i.imgur.com/bpE9uJe.png" alt="CR7 STAR SPORTS" referrerpolicy="no-referrer" onerror="this.onerror=null;this.src='./assets/cr7-logo.png';" />
             <div>
               <span id="header-brand-name" class="brand-title">CR7 STAR SPORTS</span>
               <span class="brand-sub" data-i18n="tagline">বাংলাদেশের প্রিমিয়াম স্পোর্টসওয়্যার</span>
@@ -2154,6 +2154,8 @@
         const LOCAL_COUPONS_KEY = 'cr7_local_coupons_v1';
         const LOCAL_PASSCODE_KEY = 'cr7_admin_passcode_v1';
         const LOCAL_QUESTIONS_KEY = 'cr7_questions_v1';
+        const ADMIN_PANEL_OPEN_KEY = 'cr7_admin_panel_open_v1';
+        const ADMIN_ACTIVE_TAB_KEY = 'cr7_admin_active_tab_v1';
 
         const BD_DISTRICTS = [
           { en: 'Dhaka', bn: 'ঢাকা', isDhaka: true },
@@ -2227,8 +2229,8 @@
 
         const DEFAULT_STORE_CONFIG = {
           brandName: 'CR7 STAR SPORTS',
-          logoUrl: '/assets/cr7-logo.png',
-          faviconUrl: '/assets/cr7-logo.png',
+          logoUrl: 'https://i.imgur.com/bpE9uJe.png',
+          faviconUrl: 'https://i.imgur.com/bpE9uJe.png',
           primaryColor: '#111827',
           accentColor: '#C81E1E',
           announcementEn: 'Free delivery across Bangladesh on orders above ৳2,500 · Steadfast Express 48h Dispatch',
@@ -2610,7 +2612,7 @@
           footerLogoClicks: 0,
           appliedCoupon: null,
           adminAuthed: false,
-          adminTab: 'overview',
+          adminTab: localStorage.getItem(ADMIN_ACTIVE_TAB_KEY) || 'overview',
           adminDrawerOpen: false,
           adminOrders: safeJsonParse(LOCAL_ORDERS_KEY, []),
           adminOrderFilter: 'all',
@@ -2637,12 +2639,7 @@
           isSeedingCloud: false,
         };
 
-        const SAFE_CR7_LOGO_DATA =
-          'data:image/svg+xml;charset=UTF-8,' +
-          encodeURIComponent(
-            '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 80"><rect width="180" height="80" rx="10" fill="#ffffff"/><text x="14" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="38" fill="#111827">CR</text><text x="86" y="42" font-family="Arial Black,Impact,sans-serif" font-weight="900" font-style="italic" font-size="40" fill="#dc2626">7</text><text x="14" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#111827">Star </text><text x="64" y="66" font-family="Arial Black,sans-serif" font-weight="800" font-style="italic" font-size="18" fill="#dc2626">Sports</text></svg>'
-          );
-        window.SAFE_CR7_LOGO_DATA = SAFE_CR7_LOGO_DATA;
+        const OFFICIAL_IMGUR_LOGO_URL = 'https://i.imgur.com/bpE9uJe.png';
 
         function renderGoogleAuthErrorHtml(err, isBn) {
           const code = String(err?.code || '');
@@ -2838,17 +2835,13 @@
           if (!src) return '';
           let clean = String(src).trim();
           if (/^(javascript|vbscript):/i.test(clean)) return '';
-          if (/^https?:\/\/(i\.)?imgur\.com\/bpE9uJe(\.(png|jpg|jpeg|webp))?$/i.test(clean)) {
-            clean = '/assets/cr7-logo.png';
-          } else {
-            const imgurPage = clean.match(/^https?:\/\/imgur\.com\/([a-zA-Z0-9]+)(?:\.(png|jpg|jpeg|webp|gif))?\/?$/i);
-            if (imgurPage) {
-              clean = `https://i.imgur.com/${imgurPage[1]}.${imgurPage[2] || 'png'}`;
-            }
-            const gdrive = clean.match(/^https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/i);
-            if (gdrive) {
-              clean = `https://drive.google.com/thumbnail?id=${gdrive[1]}&sz=w1000`;
-            }
+          const imgurPage = clean.match(/^https?:\/\/imgur\.com\/([a-zA-Z0-9]+)(?:\.(png|jpg|jpeg|webp|gif))?\/?$/i);
+          if (imgurPage) {
+            clean = `https://i.imgur.com/${imgurPage[1]}.${imgurPage[2] || 'png'}`;
+          }
+          const gdrive = clean.match(/^https?:\/\/drive\.google\.com\/file\/d\/([^/]+)/i);
+          if (gdrive) {
+            clean = `https://drive.google.com/thumbnail?id=${gdrive[1]}&sz=w1000`;
           }
           if (clean.startsWith('/src/assets/') || clean.startsWith('/assets/')) {
             try {
@@ -2968,7 +2961,8 @@
             const idToken = await u.getIdToken();
             const sr = await fetch('/api/admin/google-session', {
               method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'CR7Admin' },
               body: JSON.stringify({ idToken }),
             });
             if (sr.ok) {
@@ -2978,12 +2972,73 @@
           } catch {}
         }
 
+        async function restoreAdminSessionFromServer() {
+          if (window.location.protocol === 'file:') return false;
+          try {
+            const r = await fetch('/api/admin/session', {
+              cache: 'no-store',
+              credentials: 'same-origin',
+              headers: { 'X-Requested-With': 'CR7Admin' },
+            });
+            if (r.ok && (r.headers.get('content-type') || '').includes('application/json')) {
+              const d = await r.json();
+              if (d?.authenticated && d?.token) {
+                state.adminToken = d.token;
+                state.adminAuthed = true;
+                return true;
+              }
+            }
+          } catch {}
+          return false;
+        }
+
+        async function logoutAdminSession() {
+          try { localStorage.removeItem(ADMIN_PANEL_OPEN_KEY); } catch {}
+          try { localStorage.removeItem(ADMIN_ACTIVE_TAB_KEY); } catch {}
+          state.adminDrawerOpen = false;
+          state.selectedOrderId = null;
+          state.adminAuthed = false;
+          state.adminToken = '';
+          state.isGoogleAdmin = false;
+          stopAdminRealtimeSync();
+          const ordPage = document.getElementById('admin-order-detail-page');
+          if (ordPage) {
+            ordPage.classList.add('hidden');
+            ordPage.innerHTML = '';
+          }
+          const wrap = document.getElementById('admin-dashboard-modal');
+          if (wrap) wrap.classList.add('hidden');
+          document.body.classList.remove('admin-page-open');
+          try {
+            const u = new URL(window.location.href);
+            if (u.searchParams.get('admin') === '1' || u.hash === '#admin') {
+              u.searchParams.delete('admin');
+              if (u.hash === '#admin') u.hash = '';
+              history.replaceState(null, '', u.pathname + u.search + u.hash);
+            }
+          } catch {}
+          if (window.location.protocol !== 'file:') {
+            try {
+              await fetch('/api/admin/logout', {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'X-Requested-With': 'CR7Admin' },
+              });
+            } catch {}
+          }
+          if (state.fb && state.user) {
+            try { await state.fb.authMod.signOut(state.fb.auth); } catch {}
+          }
+          renderHeader();
+          showToast(state.lang === 'bn' ? 'অ্যাডমিন প্যানেল থেকে লগআউট হয়েছে।' : 'Logged out of Admin Panel.');
+        }
+
         function sanitizeStoreConfigForFirestore(rawCfg, fsMod) {
           const base = Object.assign({}, DEFAULT_STORE_CONFIG, rawCfg || {});
           return {
             brandName: String(base.brandName || 'CR7 STAR SPORTS').slice(0, 100),
-            logoUrl: String(base.logoUrl || '/assets/cr7-logo.png').slice(0, 120000),
-            faviconUrl: String(base.faviconUrl || base.logoUrl || '/assets/cr7-logo.png').slice(0, 120000),
+            logoUrl: String(base.logoUrl || OFFICIAL_IMGUR_LOGO_URL).slice(0, 120000),
+            faviconUrl: String(base.faviconUrl || base.logoUrl || OFFICIAL_IMGUR_LOGO_URL).slice(0, 120000),
             primaryColor: String(base.primaryColor || '#111827').slice(0, 32),
             accentColor: String(base.accentColor || '#C81E1E').slice(0, 32),
             announcementEn: String(base.announcementEn || '').slice(0, 260),
@@ -3490,6 +3545,18 @@
                       await seedAllCatalogToFirestore(state.snapshot, state.adminCoupons);
                     }
                   } catch {}
+                  try {
+                    const wantsStay =
+                      localStorage.getItem(ADMIN_PANEL_OPEN_KEY) === '1' ||
+                      new URLSearchParams(window.location.search).get('admin') === '1' ||
+                      window.location.hash === '#admin';
+                    if (wantsStay) {
+                      state.adminAuthed = true;
+                      if (document.getElementById('admin-dashboard-modal')?.classList.contains('hidden')) {
+                        openAdminDashboard();
+                      }
+                    }
+                  } catch {}
                 } else {
                   stopAdminRealtimeSync();
                 }
@@ -3592,10 +3659,16 @@
         // =========================================================================
         function applyBrandTheme() {
           const cfg = state.snapshot.config || DEFAULT_STORE_CONFIG;
+          if (!cfg.logoUrl || cfg.logoUrl === '/assets/cr7-logo.png' || /^https?:\/\/imgur\.com\/bpE9uJe\.png$/i.test(cfg.logoUrl)) {
+            cfg.logoUrl = OFFICIAL_IMGUR_LOGO_URL;
+          }
+          if (!cfg.faviconUrl || cfg.faviconUrl === '/assets/cr7-logo.png' || /^https?:\/\/imgur\.com\/bpE9uJe\.png$/i.test(cfg.faviconUrl)) {
+            cfg.faviconUrl = OFFICIAL_IMGUR_LOGO_URL;
+          }
           document.documentElement.style.setProperty('--primary', cfg.primaryColor || '#111827');
           document.documentElement.style.setProperty('--accent', cfg.accentColor || '#C81E1E');
           const fav = document.getElementById('site-favicon');
-          if (fav) fav.href = resolveImgSrc(cfg.faviconUrl || cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png') || SAFE_CR7_LOGO_DATA;
+          if (fav) fav.href = resolveImgSrc(cfg.faviconUrl || cfg.logoUrl) || OFFICIAL_IMGUR_LOGO_URL;
           document.title = `${cfg.brandName || 'CR7 STAR SPORTS'} — আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার`;
         }
 
@@ -3615,17 +3688,15 @@
           // Logo & Brand
           const logoEl = document.getElementById('header-logo');
           if (logoEl) {
-            const localLogo = resolveImgSrc('/assets/cr7-logo.png');
-            const targetLogo = resolveImgSrc(cfg.logoUrl) || localLogo;
-            let triedLocalFallback = targetLogo === localLogo;
+            const localBackup = resolveImgSrc('/assets/cr7-logo.png');
+            const targetLogo = resolveImgSrc(cfg.logoUrl) || OFFICIAL_IMGUR_LOGO_URL;
             logoEl.setAttribute('referrerpolicy', 'no-referrer');
             logoEl.onerror = () => {
-              if (!triedLocalFallback) {
-                triedLocalFallback = true;
-                logoEl.src = localLogo;
+              if (logoEl.src !== OFFICIAL_IMGUR_LOGO_URL && targetLogo !== OFFICIAL_IMGUR_LOGO_URL) {
+                logoEl.src = OFFICIAL_IMGUR_LOGO_URL;
               } else {
                 logoEl.onerror = null;
-                logoEl.src = SAFE_CR7_LOGO_DATA;
+                if (localBackup) logoEl.src = localBackup;
               }
             };
             logoEl.src = targetLogo;
@@ -4251,7 +4322,7 @@
               <div class="footer-grid">
                 <div>
                   <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
-                    <img id="footer-secret-logo" src="${escHtml(SAFE_CR7_LOGO_DATA)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:54px;min-width:54px;height:36px;flex-shrink:0;display:block;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
+                    <img id="footer-secret-logo" src="${escHtml(resolveImgSrc(cfg.logoUrl) || OFFICIAL_IMGUR_LOGO_URL)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:54px;min-width:54px;height:36px;flex-shrink:0;display:block;object-fit:contain;border-radius:8px;background:#ffffff;padding:3px;cursor:pointer;" />
                     <div>
                       <div style="font-weight:800;font-size:16px;color:#fff;">${escHtml(cfg.brandName)}</div>
                       <div style="font-size:11px;color:#9ca3af;">${isBn ? 'আধুনিক ফ্যাশন ও স্পোর্টসওয়্যার' : 'Modern Fashion & Sportswear'}</div>
@@ -4310,16 +4381,14 @@
 
           const footerLogoEl = document.getElementById('footer-secret-logo');
           if (footerLogoEl) {
-            const localLogo = resolveImgSrc('/assets/cr7-logo.png');
-            const targetLogo = resolveImgSrc(cfg.logoUrl) || localLogo || SAFE_CR7_LOGO_DATA;
-            let triedLocalFallback = targetLogo === localLogo;
+            const localBackup = resolveImgSrc('/assets/cr7-logo.png');
+            const targetLogo = resolveImgSrc(cfg.logoUrl) || OFFICIAL_IMGUR_LOGO_URL;
             footerLogoEl.onerror = () => {
-              if (!triedLocalFallback && localLogo) {
-                triedLocalFallback = true;
-                footerLogoEl.src = localLogo;
+              if (footerLogoEl.src !== OFFICIAL_IMGUR_LOGO_URL && targetLogo !== OFFICIAL_IMGUR_LOGO_URL) {
+                footerLogoEl.src = OFFICIAL_IMGUR_LOGO_URL;
               } else {
                 footerLogoEl.onerror = null;
-                footerLogoEl.src = SAFE_CR7_LOGO_DATA;
+                if (localBackup) footerLogoEl.src = localBackup;
               }
             };
             footerLogoEl.src = targetLogo;
@@ -6085,6 +6154,7 @@
           document.body.classList.add('admin-page-open');
           modal.classList.remove('hidden');
           document.getElementById('adm-login-close').onclick = () => {
+            try { localStorage.removeItem(ADMIN_PANEL_OPEN_KEY); } catch {}
             modal.classList.add('hidden');
             document.body.classList.remove('admin-page-open');
           };
@@ -6141,7 +6211,8 @@
               const endpoint = isUnclaimed ? '/api/admin/claim-passcode' : '/api/admin/login-passcode';
               const r = await fetch(endpoint, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'CR7Admin' },
                 body: JSON.stringify({ passcode: pass }),
               });
               const d = await r.json().catch(() => ({}));
@@ -6206,9 +6277,13 @@
         }
 
         async function openAdminDashboard() {
+          try { localStorage.setItem(ADMIN_PANEL_OPEN_KEY, '1'); } catch {}
+          try { localStorage.setItem(ADMIN_ACTIVE_TAB_KEY, state.adminTab || 'overview'); } catch {}
           document.body.classList.add('admin-page-open');
           const wrap = document.getElementById('admin-dashboard-modal');
           wrap.classList.remove('hidden');
+          const loginModal = document.getElementById('admin-login-modal');
+          if (loginModal) loginModal.classList.add('hidden');
           renderAdminDashboard({ resetScroll: true });
           await refreshAdminDataFromFirestore();
           renderAdminDashboard();
@@ -6306,6 +6381,7 @@
         function renderAdminDashboard(opts = {}) {
           const isBn = state.lang === 'bn';
           const cfg = state.snapshot.config || DEFAULT_STORE_CONFIG;
+          try { localStorage.setItem(ADMIN_ACTIVE_TAB_KEY, state.adminTab || 'overview'); } catch {}
           const wrap = document.getElementById('admin-dashboard-modal');
           const prevMainEl = wrap.querySelector('.admin-main');
           const savedMainScroll = opts.resetScroll ? 0 : (prevMainEl ? prevMainEl.scrollTop : 0);
@@ -6370,9 +6446,12 @@
                   <span style="font-size:11px;color:#94a3b8;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escHtml(activeTabObj ? activeTabObj.label : '')}</span>
                 </div>
               </div>
-              <div style="display:flex;gap:8px;flex-shrink:0;">
-                <button type="button" id="adm-close-btn" class="btn-outline" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);">
+              <div style="display:flex;gap:8px;flex-shrink:0;align-items:center;">
+                <button type="button" id="adm-close-btn" class="btn-outline" style="background:rgba(255,255,255,0.1);color:#fff;border-color:rgba(255,255,255,0.2);font-size:12px;padding:7px 11px;">
                   ✕ ${isBn ? 'স্টোরে ফিরুন' : 'Back to Store'}
+                </button>
+                <button type="button" id="adm-logout-btn" class="btn-outline" style="background:rgba(220,38,38,0.22);color:#fecaca;border-color:rgba(248,113,113,0.45);font-size:12px;padding:7px 11px;" title="${isBn ? 'লগআউট করুন' : 'Log Out'}">
+                  🚪 ${isBn ? 'লগআউট' : 'Logout'}
                 </button>
               </div>
             </div>
@@ -6399,6 +6478,15 @@
           `;
 
           document.getElementById('adm-close-btn').onclick = () => {
+            try { localStorage.removeItem(ADMIN_PANEL_OPEN_KEY); } catch {}
+            try {
+              const u = new URL(window.location.href);
+              if (u.searchParams.get('admin') === '1' || u.hash === '#admin') {
+                u.searchParams.delete('admin');
+                if (u.hash === '#admin') u.hash = '';
+                history.replaceState(null, '', u.pathname + u.search + u.hash);
+              }
+            } catch {}
             state.adminDrawerOpen = false;
             state.selectedOrderId = null;
             const ordPage = document.getElementById('admin-order-detail-page');
@@ -6409,6 +6497,9 @@
             wrap.classList.add('hidden');
             document.body.classList.remove('admin-page-open');
           };
+          document.getElementById('adm-logout-btn')?.addEventListener('click', () => {
+            logoutAdminSession();
+          });
           document.getElementById('adm-menu-toggle').onclick = () => {
             state.adminDrawerOpen = true;
             renderAdminDashboard();
@@ -7185,13 +7276,13 @@
                   <div class="field-group">
                     <label class="field-label">${isBn ? 'স্টোর লোগো (URL বা আপলোড)' : 'Store Logo (URL or Upload)'}</label>
                     <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
-                      <img id="br-logo-preview" src="${escHtml(resolveImgSrc(cfg.logoUrl) || resolveImgSrc('/assets/cr7-logo.png'))}" alt="Logo Preview" referrerpolicy="no-referrer" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;padding:3px;flex-shrink:0;" />
+                      <img id="br-logo-preview" src="${escHtml(resolveImgSrc(cfg.logoUrl) || OFFICIAL_IMGUR_LOGO_URL)}" alt="Logo Preview" referrerpolicy="no-referrer" style="width:48px;height:48px;object-fit:contain;border-radius:8px;border:1px solid var(--border);background:#fff;padding:3px;flex-shrink:0;" />
                       <label class="btn-outline" style="font-size:12px;padding:7px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;">
                         📁 ${isBn ? 'লোগো আপলোড করুন' : 'Upload Logo'}
                         <input type="file" id="br-logo-file" accept="image/*" style="display:none;" />
                       </label>
                     </div>
-                    <input id="br-logo" class="input-control" value="${escHtml(cfg.logoUrl)}" placeholder="/assets/cr7-logo.png" />
+                    <input id="br-logo" class="input-control" value="${escHtml(cfg.logoUrl)}" placeholder="https://i.imgur.com/bpE9uJe.png" />
                   </div>
                   <div class="field-group"><label class="field-label">Primary Color</label><input type="color" id="br-prim" class="input-control" style="height:40px;" value="${escHtml(cfg.primaryColor || '#111827')}" /></div>
                   <div class="field-group"><label class="field-label">Accent Color</label><input type="color" id="br-acc" class="input-control" style="height:40px;" value="${escHtml(cfg.accentColor || '#C81E1E')}" /></div>
@@ -7522,7 +7613,7 @@
           const soc = cfg.social || DEFAULT_STORE_CONFIG.social;
           const pm = getPaymentMethodMeta(order.paymentMethod, isBn, cfg, order);
           const st = getOrderStatusMeta(order.status, isBn);
-          const logoUrl = resolveImgSrc(cfg.logoUrl || DEFAULT_STORE_CONFIG.logoUrl) || resolveImgSrc('/assets/cr7-logo.png');
+          const logoUrl = resolveImgSrc(cfg.logoUrl || DEFAULT_STORE_CONFIG.logoUrl) || OFFICIAL_IMGUR_LOGO_URL;
           const dateStr = order.createdAt ? new Date(order.createdAt).toLocaleString(isBn ? 'bn-BD' : 'en-US') : new Date().toLocaleDateString();
           const subtotalCalc = Number(order.subtotal) || (order.items || []).reduce((s, i) => s + (Number(i.unitPrice) || 0) * (Number(i.qty) || 1), 0);
           const delivCalc = Number(order.deliveryCharge) || 0;
@@ -7534,7 +7625,7 @@
             <div style="max-width:780px;margin:0 auto;border:1px solid #d1d5db;border-radius:12px;padding:24px;background:#ffffff;color:#111827;">
               <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding-bottom:16px;border-bottom:2px solid #111827;margin-bottom:18px;flex-wrap:wrap;">
                 <div style="display:flex;align-items:center;gap:14px;">
-                  ${logoUrl ? `<img src="${escHtml(logoUrl)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:62px;height:62px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />` : ''}
+                  ${logoUrl ? `<img src="${escHtml(logoUrl)}" alt="${escHtml(cfg.brandName)}" referrerpolicy="no-referrer" style="width:72px;height:48px;object-fit:contain;border-radius:10px;border:1px solid #e5e7eb;padding:4px;background:#fff;" />` : ''}
                   <div>
                     <h1 style="font-size:22px;font-weight:900;margin:0;letter-spacing:-0.02em;color:#111827;">${escHtml(cfg.brandName || 'CR7 STAR SPORTS')}</h1>
                     <div style="font-size:12px;color:#4b5563;margin-top:2px;">${isBn ? 'বাংলাদেশের প্রিমিয়াম স্পোর্টসওয়্যার ও ফ্যাশন' : 'Premium Sportswear & Lifestyle Brand'}</div>
@@ -7648,7 +7739,20 @@
               </div>
             </div>
           `;
-          window.print();
+          const invImgs = Array.from(inv.querySelectorAll('img'));
+          Promise.all(
+            invImgs.map((imgEl) => {
+              if (imgEl.complete) return Promise.resolve();
+              return new Promise((resolve) => {
+                const done = () => resolve();
+                imgEl.addEventListener('load', done, { once: true });
+                imgEl.addEventListener('error', done, { once: true });
+                setTimeout(done, 1200);
+              });
+            })
+          ).then(() => {
+            window.print();
+          });
         }
 
         function closeAdminOrderDetailPage() {
@@ -8686,7 +8790,7 @@
 
             document.getElementById('br-logo').oninput = (ev) => {
               const prev = document.getElementById('br-logo-preview');
-              if (prev) prev.src = resolveImgSrc(ev.target.value.trim()) || resolveImgSrc('/assets/cr7-logo.png');
+              if (prev) prev.src = resolveImgSrc(ev.target.value.trim()) || OFFICIAL_IMGUR_LOGO_URL;
             };
             document.getElementById('br-logo-file').onchange = (ev) => {
               const file = ev.target.files?.[0];
@@ -8723,7 +8827,7 @@
             };
             document.getElementById('adm-brand-form').onsubmit = async (e) => {
               e.preventDefault();
-              const nextLogo = document.getElementById('br-logo').value.trim() || '/assets/cr7-logo.png';
+              const nextLogo = document.getElementById('br-logo').value.trim() || OFFICIAL_IMGUR_LOGO_URL;
               state.snapshot.config.brandName = document.getElementById('br-name').value.trim();
               state.snapshot.config.logoUrl = nextLogo;
               state.snapshot.config.faviconUrl = nextLogo;
@@ -9034,19 +9138,51 @@
             openPdpModal(initialPid, { skipHistory: true, isInitialRestore: true });
           }
 
-          // Auto-heal stale cached logoUrl on boot
-          if (!state.snapshot?.config?.logoUrl || /imgur\.com\/bpE9uJe/i.test(state.snapshot.config.logoUrl)) {
-            state.snapshot.config.logoUrl = '/assets/cr7-logo.png';
-            state.snapshot.config.faviconUrl = '/assets/cr7-logo.png';
+          // Ensure official Imgur PNG logo is active unless owner uploaded/set another custom logo
+          if (!state.snapshot?.config?.logoUrl || state.snapshot.config.logoUrl === '/assets/cr7-logo.png' || /^https?:\/\/imgur\.com\/bpE9uJe\.png$/i.test(state.snapshot.config.logoUrl)) {
+            state.snapshot.config.logoUrl = OFFICIAL_IMGUR_LOGO_URL;
+            state.snapshot.config.faviconUrl = OFFICIAL_IMGUR_LOGO_URL;
           }
 
           renderAll();
-          Promise.all([loadStaticCatalogLayer(), initFirebase()]).then(() => {
+
+          let keepAdminOpen = false;
+          let urlWantsAdmin = false;
+          try {
+            keepAdminOpen = localStorage.getItem(ADMIN_PANEL_OPEN_KEY) === '1';
+            const spAdm = new URLSearchParams(window.location.search);
+            urlWantsAdmin = spAdm.get('admin') === '1' || window.location.hash === '#admin';
+          } catch {}
+
+          const sessionRestorePromise = restoreAdminSessionFromServer().then((restored) => {
+            if (restored && (keepAdminOpen || urlWantsAdmin)) {
+              openAdminDashboard();
+            }
+            return restored;
+          });
+
+          Promise.all([loadStaticCatalogLayer(), initFirebase(), sessionRestorePromise]).then(() => {
             const pendingPid = getProductIdFromUrl();
             if (pendingPid && !state.activePdp) {
               const found = state.snapshot.products.find((x) => x.id === pendingPid || x.slug === pendingPid);
               if (found) openPdpModal(found.id, { skipHistory: true });
               else closePdpModal({ skipHistory: true });
+            }
+            if (keepAdminOpen || urlWantsAdmin) {
+              if (state.adminAuthed || state.isGoogleAdmin) {
+                if (document.getElementById('admin-dashboard-modal')?.classList.contains('hidden')) {
+                  openAdminDashboard();
+                }
+              } else if (urlWantsAdmin) {
+                openAdminLoginModal();
+              } else if (keepAdminOpen) {
+                // Wait briefly in case Firebase auth restores asynchronously, then prompt login if still unauthenticated
+                setTimeout(() => {
+                  if (!state.adminAuthed && !state.isGoogleAdmin && localStorage.getItem(ADMIN_PANEL_OPEN_KEY) === '1') {
+                    openAdminLoginModal();
+                  }
+                }, 900);
+              }
             }
           });
 
@@ -9072,12 +9208,6 @@
           if (window.location.hash === '#track') {
             openTrackModal();
           }
-          try {
-            const spAdm = new URLSearchParams(window.location.search);
-            if (spAdm.get('admin') === '1' || window.location.hash === '#admin') {
-              openAdminLoginModal();
-            }
-          } catch {}
         }
 
         if (document.readyState === 'loading') {
